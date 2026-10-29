@@ -1,0 +1,30 @@
+# Gradle
+.gradle/
+build/
+.kotlin/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+
+# Local machine config (SDK path)
+local.properties
+
+# Native build
+.externalNativeBuild/
+.cxx/
+captures/
+
+# Signing keys and build outputs
+*.jks
+*.keystore
+*.apk
+*.aab
+
+# Recorded driving sessions (large, exported for analysis separately)
+*.mp4
+*.csv
+
+# OS
+.DS_Store
+Thumbs.db
