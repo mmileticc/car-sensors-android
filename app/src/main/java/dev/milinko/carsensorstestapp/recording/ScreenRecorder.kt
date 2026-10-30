@@ -49,7 +49,8 @@ class ScreenRecorder(
         val uri = insertVideoRow()
         videoUri = uri
         try {
-            val descriptor = resolver.openFileDescriptor(uri, "w") ?: throw IOException("Cannot open $uri")
+            // MediaRecorder rejects a write-only descriptor: the MP4 muxer needs read and seek access.
+            val descriptor = resolver.openFileDescriptor(uri, "rw") ?: throw IOException("Cannot open $uri")
             pfd = descriptor
             val rec = newRecorder()
             recorder = rec
