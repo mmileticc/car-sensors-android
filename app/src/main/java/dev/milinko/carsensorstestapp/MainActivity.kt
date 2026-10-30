@@ -24,9 +24,10 @@ class MainActivity : ComponentActivity() {
     private val engine: SensorEngine get() = (application as CarSensorsApp).engine
     private var locationPermitted by mutableStateOf(false)
 
+    /** Android 12+ needs fine and coarse location in one request, otherwise the dialog may not even appear. */
     private val locationLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            locationPermitted = granted // onResume follows and turns the sensors on
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            locationPermitted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true // onResume follows
         }
 
     /** Microphone is required; the notification permission is optional (the service runs without it). */
@@ -61,7 +62,7 @@ class MainActivity : ComponentActivity() {
             MainScreen(
                 state = engine.state,
                 locationPermitted = locationPermitted,
-                onRequestPermission = { locationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION) },
+                onRequestPermission = { requestLocation() },
                 onToggleRecording = ::onToggleRecording,
             )
         }
@@ -80,9 +81,15 @@ class MainActivity : ComponentActivity() {
     private fun onToggleRecording() {
         when {
             engine.state.timer.running -> RecordingService.stop(this)
-            !locationPermitted -> locationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            !locationPermitted -> requestLocation()
             else -> requestRecordPermissions()
         }
+    }
+
+    private fun requestLocation() {
+        locationLauncher.launch(
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+        )
     }
 
     private fun requestRecordPermissions() {
