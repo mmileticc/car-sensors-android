@@ -75,6 +75,7 @@ object SessionMetadata {
             .put("start_wall", iso.format(Date(startWallMs)))
             .put("start_elapsed_ns", startElapsedNs)
             .put("time_base", "t_ns columns use SystemClock.elapsedRealtimeNanos()")
+            .put("screen_timer_zero", "the on-screen timer counts seconds since start_elapsed_ns")
         if (summary != null) {
             time.put("end_elapsed_ns", summary.endElapsedNs)
             time.put("duration_s", (summary.endElapsedNs - startElapsedNs) / 1e9)
@@ -91,8 +92,8 @@ object SessionMetadata {
         .put("frame_rate", v.frameRate)
         .put("audio", "microphone (narration + cabin sound), AAC mono")
         .put("start_elapsed_ns", v.startElapsedNs)
-        .put("alignment_note", "start_elapsed_ns is approximate (~100-300 ms); " +
-            "align exactly with the on-screen timer, which shows time since session start")
+        .put("alignment_note", "video start_elapsed_ns is approximate (~100-300 ms); " +
+            "align exactly with the on-screen timer, which counts since the session start_elapsed_ns")
 
     private fun sensorInfo(s: Sensor) = JSONObject()
         .put("type", s.stringType)

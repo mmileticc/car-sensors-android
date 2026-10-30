@@ -19,7 +19,8 @@ class SessionLogger private constructor(
     private val writer: LineWriter,
     private val sensors: List<Sensor>,
     private val video: VideoInfo?,
-    private val startElapsedNs: Long,
+    /** Session start in SystemClock.elapsedRealtimeNanos(); the on-screen timer counts from here. */
+    val startElapsedNs: Long,
     private val startWallMs: Long,
 ) {
     private val metadataFile = store.create(SessionFormat.METADATA_FILE, "application/json")

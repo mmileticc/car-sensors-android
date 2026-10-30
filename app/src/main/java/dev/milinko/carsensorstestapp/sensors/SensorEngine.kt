@@ -72,6 +72,7 @@ class SensorEngine(context: Context) : SensorEventListener {
     private var screenVisible = false
     private var serviceActive = false
     private var tickCount = 0L
+    private var gpsEnabled = true
     private var accelEventCount = 0L
 
     // recording
@@ -162,7 +163,8 @@ class SensorEngine(context: Context) : SensorEventListener {
         }
         startError = null
         logger = opened
-        timer.toggle(SystemClock.elapsedRealtime())
+        // Zero of the on-screen timer == start_elapsed_ns in session.json, so video and log line up exactly.
+        timer.toggle(opened.startElapsedNs / NS_PER_MS)
         vibration.clear()
         turns.clearHistory()
         lastLoggedTurn = null
@@ -259,7 +261,7 @@ class SensorEngine(context: Context) : SensorEventListener {
         val now = SystemClock.elapsedRealtime()
         val nowNs = SystemClock.elapsedRealtimeNanos()
         val vibRms = vibration.closeWindow()
-        tickCount++
+        if (tickCount++ % GPS_ENABLED_EVERY_TICKS == 0L) gpsEnabled = gps.enabled
 
         val up = gravity.up
         val axes = up?.let { forwardAxis.axes(it) }
@@ -271,7 +273,7 @@ class SensorEngine(context: Context) : SensorEventListener {
         logTick(nowNs, now, fix, axes, up, longitudinal, vibRms)
 
         state = UiState(
-            gpsEnabled = gps.enabled,
+            gpsEnabled = gpsEnabled,
             timer = TimerUi(
                 running = timer.running,
                 elapsedMs = timer.elapsedMs(now),
@@ -351,9 +353,11 @@ class SensorEngine(context: Context) : SensorEventListener {
         const val RATE_WINDOW_NS = 1_000_000_000L
         const val PUBLISH_PERIOD_MS = 100L
         const val DEVICE_EVERY_TICKS = 10L
+        const val GPS_ENABLED_EVERY_TICKS = 10L
         const val CLOCK_LAG_SAMPLE_EVERY = 200L
         const val HORIZONTAL_TAU_S = 0.5f
         const val MAX_DT_S = 0.1f
         const val MS_TO_KMH = 3.6f
+        const val NS_PER_MS = 1_000_000L
     }
 }
