@@ -40,8 +40,11 @@ class RecordingService : Service() {
     }
 
     override fun onDestroy() {
+        // Also covers the system destroying the service: never leave a session or sensors running.
+        engine.stopRecording { }
         recorder?.stop()
         recorder = null
+        engine.setServiceActive(false)
         super.onDestroy()
     }
 
@@ -67,8 +70,8 @@ class RecordingService : Service() {
 
         val name = SessionNaming.newName()
         val screen = ScreenRecorder(this, name) { handleStop() }
+        engine.setServiceActive(true)
         val video = try {
-            engine.start()
             screen.start(resultCode, consent)
         } catch (e: Exception) {
             fail("Snimanje ekrana nije uspelo: ${e.message ?: e.javaClass.simpleName}")

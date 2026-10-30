@@ -67,27 +67,27 @@ class LineWriter : Closeable {
             if (rest !== CLOSE) write(rest)
         }
         flushAll()
-        channels.forEach { guarded { it.out.close() } }
+        channels.forEach { attempt { it.out.close() } }
     }
 
     private fun write(entry: Entry) {
         val channel = entry.channel ?: return
-        guarded {
+        if (error != null) return // after the first error nothing more is written
+        attempt {
             channel.out.write(entry.line)
             channel.out.write("\n")
             lines.incrementAndGet()
         }
     }
 
-    private fun flushAll() = channels.forEach { ch -> guarded { ch.out.flush() } }
+    private fun flushAll() = channels.forEach { ch -> attempt { ch.out.flush() } }
 
-    /** After the first I/O error nothing more is written; the error is reported to the UI. */
-    private inline fun guarded(block: () -> Unit) {
-        if (error != null) return
+    /** Remembers the first I/O error for the UI; later flush and close are still attempted so streams get released. */
+    private inline fun attempt(block: () -> Unit) {
         try {
             block()
         } catch (e: IOException) {
-            error = e.message ?: e.javaClass.simpleName
+            if (error == null) error = e.message ?: e.javaClass.simpleName
         }
     }
 

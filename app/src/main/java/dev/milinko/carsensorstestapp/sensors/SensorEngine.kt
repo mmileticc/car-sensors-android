@@ -69,6 +69,8 @@ class SensorEngine(context: Context) : SensorEventListener {
     private var lastGyroTs = 0L
     private var lateralNow: Float? = null
     private var active = false
+    private var screenVisible = false
+    private var serviceActive = false
     private var tickCount = 0L
     private var accelEventCount = 0L
 
@@ -86,23 +88,20 @@ class SensorEngine(context: Context) : SensorEventListener {
         }
     }
 
-    fun start() {
+    /** The screen needs live values only while it is visible. */
+    fun setScreenVisible(visible: Boolean) {
         handler.post {
-            if (active) return@post
-            active = true
-            accelRate.reset(); gyroRate.reset()
-            lastAccelTs = 0L; lastGyroTs = 0L
-            usedSensors.forEach {
-                sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_FASTEST, handler)
-            }
-            gps.start(thread.looper)
-            handler.postDelayed(ticker, PUBLISH_PERIOD_MS)
+            screenVisible = visible
+            refreshActive()
         }
     }
 
-    /** Stops sensors when the screen goes away, unless a session is being recorded. */
-    fun pauseIfIdle() {
-        handler.post { if (!timer.running) stopSensors() }
+    /** The recording service keeps sensors alive in the background while it runs. */
+    fun setServiceActive(running: Boolean) {
+        handler.post {
+            serviceActive = running
+            refreshActive()
+        }
     }
 
     /** Starts a session called [name]; [onResult] runs on the engine thread with whether it started. */
@@ -121,6 +120,24 @@ class SensorEngine(context: Context) : SensorEventListener {
     /** Shows [message] in red under the timer until the next session starts. */
     fun reportError(message: String) {
         handler.post { startError = message }
+    }
+
+    /** Sensors and GPS run only while the screen is visible, the service runs, or a session is recording. */
+    private fun refreshActive() {
+        if (screenVisible || serviceActive || timer.running) startSensors() else stopSensors()
+    }
+
+    private fun startSensors() {
+        if (active) return
+        active = true
+        accelRate.reset(); gyroRate.reset()
+        lastAccelTs = 0L; lastGyroTs = 0L
+        smoothedHorizontal.reset()
+        usedSensors.forEach {
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_FASTEST, handler)
+        }
+        gps.start(thread.looper)
+        handler.postDelayed(ticker, PUBLISH_PERIOD_MS)
     }
 
     private fun stopSensors() {
@@ -170,6 +187,7 @@ class SensorEngine(context: Context) : SensorEventListener {
             writeError = finished.error,
         )
         startError = finished.close(summary)?.let { "Upis nije uspeo: $it" }
+        refreshActive()
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}

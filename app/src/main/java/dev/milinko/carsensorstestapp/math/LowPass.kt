@@ -22,6 +22,10 @@ class LowPassVec3(private val tauS: Float) {
         private set
     private var initialized = false
 
+    fun reset() {
+        initialized = false
+    }
+
     fun update(v: Vec3, dt: Float): Vec3 {
         if (!initialized) {
             value = v

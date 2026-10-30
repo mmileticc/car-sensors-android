@@ -3,6 +3,7 @@ package dev.milinko.carsensorstestapp.logging
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -37,5 +38,19 @@ class LineWriterTest {
         repeat(10) { c.write("x") }
         w.close()
         assertNotNull(w.error)
+    }
+
+    @Test
+    fun streamsAreClosedEvenAfterAnIoError() {
+        var closed = false
+        val broken = object : OutputStream() {
+            override fun write(b: Int) = throw IOException("disk full")
+            override fun close() { closed = true }
+        }
+        val w = LineWriter()
+        w.open(broken, "h").write("x")
+        w.close()
+        assertNotNull(w.error)
+        assertTrue("stream must be closed to release the file descriptor", closed)
     }
 }

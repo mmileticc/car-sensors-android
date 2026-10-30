@@ -36,4 +36,14 @@ class VibrationMeterTest {
         assertEquals(100, v.history.size)
         assertEquals(0f, v.current, 1e-6f)
     }
+
+    @Test
+    fun clearDropsTheOldBaselineSoThereIsNoStartupSpike() {
+        val v = VibrationMeter()
+        repeat(200) { v.onLinearAccel(Vec3(5f, 0f, 0f), 0.005f) } // old baseline far from zero
+        v.closeWindow()
+        v.clear()
+        repeat(200) { v.onLinearAccel(Vec3(0f, 0f, 0f), 0.005f) }
+        assertEquals(0f, v.closeWindow(), 0.01f)
+    }
 }

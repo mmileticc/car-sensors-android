@@ -26,8 +26,7 @@ class MainActivity : ComponentActivity() {
 
     private val locationLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            locationPermitted = granted
-            if (granted) engine.start()
+            locationPermitted = granted // onResume follows and turns the sensors on
         }
 
     /** Microphone is required; the notification permission is optional (the service runs without it). */
@@ -70,12 +69,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (locationPermitted) engine.start()
+        engine.setScreenVisible(locationPermitted)
     }
 
     override fun onPause() {
         super.onPause()
-        engine.pauseIfIdle()
+        engine.setScreenVisible(false)
     }
 
     private fun onToggleRecording() {

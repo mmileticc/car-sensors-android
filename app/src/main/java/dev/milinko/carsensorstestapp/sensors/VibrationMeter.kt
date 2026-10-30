@@ -35,7 +35,12 @@ class VibrationMeter {
         return rms
     }
 
-    fun clear() = rmsHistory.clear()
+    fun clear() {
+        rmsHistory.clear()
+        slowPart.reset()
+        sumSq = 0.0
+        n = 0
+    }
 
     private companion object {
         const val HIGH_PASS_TAU_S = 0.3f
