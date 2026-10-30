@@ -42,6 +42,8 @@ class GpsTracker(
     fun fresh(nowMs: Long): GpsFix? = last?.takeIf { nowMs - it.receivedAtMs < MAX_AGE_MS }
 
     override fun onLocationChanged(loc: Location) {
+        // A fix without speed would read as 0 m/s and produce a false braking spike.
+        if (!loc.hasSpeed()) return
         val ts = loc.elapsedRealtimeNanos
         rate.add(ts)
 

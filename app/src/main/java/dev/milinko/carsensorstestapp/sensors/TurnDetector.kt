@@ -9,6 +9,8 @@ import kotlin.math.max
 /**
  * Detects turns by the angular rate around the vertical axis. A finished turn is
  * classified by total heading change and duration (thresholds are initial guesses).
+ * Known limitation: an S-bend within one second of calm is merged into one turn, and its
+ * opposite angles cancel, so it is usually reported as no turn at all.
  */
 class TurnDetector {
     private val yawFilter = LowPass(YAW_TAU_S)

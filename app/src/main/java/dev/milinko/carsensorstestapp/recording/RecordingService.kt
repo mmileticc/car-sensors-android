@@ -46,13 +46,15 @@ class RecordingService : Service() {
     }
 
     private fun handleStart(intent: Intent) {
-        if (recorder != null) return
+        // startForegroundService() obliges us to call startForeground() every time, even if
+        // a recording is already running (e.g. a double tap on START); otherwise Android kills the app.
         try {
             startAsForeground()
         } catch (e: Exception) {
             fail("Ne mogu da pokrenem servis za snimanje: ${e.message ?: e.javaClass.simpleName}")
             return
         }
+        if (recorder != null) return
 
         @Suppress("DEPRECATION")
         val consent: Intent? = if (Build.VERSION.SDK_INT >= 33)
