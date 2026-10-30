@@ -12,23 +12,30 @@ import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.milinko.carsensorstestapp.logging.DerivedSample
+import dev.milinko.carsensorstestapp.logging.DeviceMonitor
+import dev.milinko.carsensorstestapp.logging.SessionLogger
+import dev.milinko.carsensorstestapp.logging.SessionSummary
 import dev.milinko.carsensorstestapp.math.LowPassVec3
 import dev.milinko.carsensorstestapp.math.Vec3
 import dev.milinko.carsensorstestapp.model.AccelUi
 import dev.milinko.carsensorstestapp.model.DiagnosticsUi
 import dev.milinko.carsensorstestapp.model.SpeedUi
 import dev.milinko.carsensorstestapp.model.TimerUi
+import dev.milinko.carsensorstestapp.model.TurnInfo
 import dev.milinko.carsensorstestapp.model.TurnUi
 import dev.milinko.carsensorstestapp.model.UiState
 import dev.milinko.carsensorstestapp.model.VibrationUi
 
 /**
- * Wires sensors and GPS to the computation classes and publishes [state] every 100 ms.
+ * Wires sensors and GPS to the computation classes, publishes [state] every 100 ms and,
+ * while a session is being recorded, hands every sample to a [SessionLogger].
  * All events arrive on a single thread (HandlerThread), so no synchronization is needed inside.
  */
 class SensorEngine(context: Context) : SensorEventListener {
 
-    private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    private val appContext = context.applicationContext
+    private val sensorManager = appContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val thread = HandlerThread("sensor-engine").also { it.start() }
     private val handler = Handler(thread.looper)
 
@@ -38,14 +45,16 @@ class SensorEngine(context: Context) : SensorEventListener {
     private val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val gyroscope = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
     private val gravitySensor = sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY)
+    private val usedSensors = listOfNotNull(accelerometer, gyroscope, gravitySensor)
 
     private val gravity = GravityTracker()
     private val forwardAxis = ForwardAxisEstimator()
     private val vibration = VibrationMeter()
     private val turns = TurnDetector()
     private val timer = SessionTimer()
+    private val deviceMonitor = DeviceMonitor(appContext)
     private val gps = GpsTracker(
-        context.getSystemService(Context.LOCATION_SERVICE) as LocationManager,
+        appContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager,
     ) { fix -> onGpsFix(fix) }
 
     private val accelRate = RateTracker(RATE_WINDOW_NS)
@@ -59,6 +68,15 @@ class SensorEngine(context: Context) : SensorEventListener {
     private var lastGyroTs = 0L
     private var lateralNow: Float? = null
     private var active = false
+    private var tickCount = 0L
+    private var accelEventCount = 0L
+
+    // recording
+    private var logger: SessionLogger? = null
+    private var startError: String? = null
+    private var lastLoggedTurn: TurnInfo? = null
+    private var clockLagMinNs = Long.MAX_VALUE
+    private var clockLagMaxNs = Long.MIN_VALUE
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -73,7 +91,7 @@ class SensorEngine(context: Context) : SensorEventListener {
             active = true
             accelRate.reset(); gyroRate.reset()
             lastAccelTs = 0L; lastGyroTs = 0L
-            listOfNotNull(accelerometer, gyroscope, gravitySensor).forEach {
+            usedSensors.forEach {
                 sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_FASTEST, handler)
             }
             gps.start(thread.looper)
@@ -81,36 +99,78 @@ class SensorEngine(context: Context) : SensorEventListener {
         }
     }
 
-    fun stop() {
-        handler.post {
-            if (!active) return@post
-            active = false
-            sensorManager.unregisterListener(this)
-            gps.stop()
-            handler.removeCallbacks(ticker)
-        }
+    /** Stops sensors when the screen goes away, unless a session is being recorded. */
+    fun pauseIfIdle() {
+        handler.post { if (!timer.running) stopSensors() }
     }
 
     fun toggleRecording() {
-        handler.post {
-            timer.toggle(SystemClock.elapsedRealtime())
-            if (timer.running) {
-                vibration.clear()
-                turns.clearHistory()
-            }
-        }
+        handler.post { if (timer.running) stopRecording() else startRecording() }
     }
 
     fun release() {
-        stop()
+        handler.post {
+            if (timer.running) stopRecording()
+            stopSensors()
+        }
         thread.quitSafely()
+    }
+
+    private fun stopSensors() {
+        if (!active) return
+        active = false
+        sensorManager.unregisterListener(this)
+        gps.stop()
+        handler.removeCallbacks(ticker)
+    }
+
+    private fun startRecording() {
+        if (!active) {
+            startError = "Senzori nisu aktivni (da li je data dozvola za lokaciju?)"
+            return
+        }
+        val opened = try {
+            SessionLogger.open(appContext, usedSensors)
+        } catch (e: Exception) {
+            startError = "Ne mogu da otvorim sesiju: ${e.message ?: e.javaClass.simpleName}"
+            return
+        }
+        startError = null
+        logger = opened
+        timer.toggle(SystemClock.elapsedRealtime())
+        vibration.clear()
+        turns.clearHistory()
+        lastLoggedTurn = null
+        clockLagMinNs = Long.MAX_VALUE
+        clockLagMaxNs = Long.MIN_VALUE
+    }
+
+    private fun stopRecording() {
+        timer.toggle(SystemClock.elapsedRealtime())
+        val finished = logger ?: return
+        logger = null
+        val summary = SessionSummary(
+            endElapsedNs = SystemClock.elapsedRealtimeNanos(),
+            accelRate = accelRate.rate,
+            gyroRate = gyroRate.rate,
+            gpsRate = gps.rate.rate,
+            sensorClockLagMinNs = clockLagMinNs.takeIf { it != Long.MAX_VALUE },
+            sensorClockLagMaxNs = clockLagMaxNs.takeIf { it != Long.MIN_VALUE },
+            linesWritten = finished.linesWritten,
+            writeError = finished.error,
+        )
+        startError = finished.close(summary)?.let { "Upis nije uspeo: $it" }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     override fun onSensorChanged(e: SensorEvent) {
         when (e.sensor.type) {
-            Sensor.TYPE_GRAVITY -> gravity.onGravitySensor(Vec3.of(e.values))
+            Sensor.TYPE_GRAVITY -> {
+                val g = Vec3.of(e.values)
+                gravity.onGravitySensor(g)
+                logger?.gravity(e.timestamp, g)
+            }
             Sensor.TYPE_ACCELEROMETER -> onAccelerometer(e)
             Sensor.TYPE_GYROSCOPE -> onGyroscope(e)
         }
@@ -122,6 +182,9 @@ class SensorEngine(context: Context) : SensorEventListener {
         accelRate.add(e.timestamp)
 
         val a = Vec3.of(e.values)
+        logger?.accel(e.timestamp, a)
+        trackClockLag(e.timestamp)
+
         gravity.onAccelerometer(a, dt)
         val up = gravity.up ?: return
 
@@ -134,19 +197,31 @@ class SensorEngine(context: Context) : SensorEventListener {
         horizontalCount++
     }
 
+    /** Samples (now - event timestamp) now and then; its minimum approximates the clock offset. */
+    private fun trackClockLag(eventTsNs: Long) {
+        if (++accelEventCount % CLOCK_LAG_SAMPLE_EVERY != 0L) return
+        val lag = SystemClock.elapsedRealtimeNanos() - eventTsNs
+        if (lag < clockLagMinNs) clockLagMinNs = lag
+        if (lag > clockLagMaxNs) clockLagMaxNs = lag
+    }
+
     private fun onGyroscope(e: SensorEvent) {
         val dt = deltaSeconds(lastGyroTs, e.timestamp)
         lastGyroTs = e.timestamp
         gyroRate.add(e.timestamp)
 
+        val w = Vec3.of(e.values)
+        logger?.gyro(e.timestamp, w)
+
         val up = gravity.up ?: return
         val now = SystemClock.elapsedRealtime()
         val speed = gps.fresh(now)?.speedMs ?: 0f
         // angular rate around the vertical axis; positive = left turn
-        turns.update(Vec3.of(e.values) dot up, dt, speed, lateralNow, now)
+        turns.update(w dot up, dt, speed, lateralNow, now)
     }
 
     private fun onGpsFix(fix: GpsFix) {
+        logger?.gps(fix)
         if (horizontalCount > 0) forwardAxis.offer(horizontalSum / horizontalCount.toFloat(), fix)
         horizontalSum = Vec3.ZERO
         horizontalCount = 0
@@ -154,17 +229,28 @@ class SensorEngine(context: Context) : SensorEventListener {
 
     private fun publish() {
         val now = SystemClock.elapsedRealtime()
-        vibration.closeWindow()
+        val nowNs = SystemClock.elapsedRealtimeNanos()
+        val vibRms = vibration.closeWindow()
+        tickCount++
 
-        val axes = gravity.up?.let { forwardAxis.axes(it) }
+        val up = gravity.up
+        val axes = up?.let { forwardAxis.axes(it) }
         val horizontal = smoothedHorizontal.value
         val longitudinal = axes?.longitudinal(horizontal)
         lateralNow = axes?.lateral(horizontal)
-
         val fix = gps.fresh(now)
+
+        logTick(nowNs, now, fix, axes, up, longitudinal, vibRms)
+
         state = UiState(
             gpsEnabled = gps.enabled,
-            timer = TimerUi(timer.running, timer.elapsedMs(now)),
+            timer = TimerUi(
+                running = timer.running,
+                elapsedMs = timer.elapsedMs(now),
+                sessionPath = logger?.relativePath,
+                linesWritten = logger?.linesWritten ?: 0L,
+                error = logger?.error ?: startError,
+            ),
             speed = SpeedUi(
                 kmh = fix?.let { it.speedMs * MS_TO_KMH },
                 gpsAccuracyM = fix?.accuracyM,
@@ -189,12 +275,55 @@ class SensorEngine(context: Context) : SensorEventListener {
         )
     }
 
+    /** Writes the 10 Hz derived row, the 1 Hz device row and any newly finished turn. */
+    private fun logTick(
+        nowNs: Long,
+        nowMs: Long,
+        fix: GpsFix?,
+        axes: VehicleAxes?,
+        up: Vec3?,
+        longitudinal: Float?,
+        vibRms: Float,
+    ) {
+        val log = logger ?: return
+        log.derived(
+            DerivedSample(
+                tNs = nowNs,
+                gpsAgeMs = fix?.let { nowMs - it.receivedAtMs },
+                speedMs = fix?.speedMs,
+                gpsAccuracyM = fix?.accuracyM,
+                speedAccuracyMs = fix?.speedAccuracyMs,
+                gpsAccel = fix?.accelSmoothed,
+                longAccel = longitudinal,
+                latAccel = lateralNow,
+                yawRate = turns.yawRate,
+                vibRms = vibRms,
+                vibSmoothed = vibration.current,
+                inTurn = turns.inTurn,
+                up = up,
+                forward = axes?.forward,
+                left = axes?.left,
+                accelHz = accelRate.rate.hz,
+                gyroHz = gyroRate.rate.hz,
+            ),
+        )
+        if (tickCount % DEVICE_EVERY_TICKS == 0L) log.device(nowNs, deviceMonitor.read())
+        turns.lastTurn?.let { turn ->
+            if (turn !== lastLoggedTurn) {
+                log.turn(turn)
+                lastLoggedTurn = turn
+            }
+        }
+    }
+
     private fun deltaSeconds(lastTsNs: Long, tsNs: Long): Float =
         if (lastTsNs == 0L) 0f else ((tsNs - lastTsNs) / 1e9f).coerceIn(0f, MAX_DT_S)
 
     private companion object {
         const val RATE_WINDOW_NS = 1_000_000_000L
         const val PUBLISH_PERIOD_MS = 100L
+        const val DEVICE_EVERY_TICKS = 10L
+        const val CLOCK_LAG_SAMPLE_EVERY = 200L
         const val HORIZONTAL_TAU_S = 0.5f
         const val MAX_DT_S = 0.1f
         const val MS_TO_KMH = 3.6f

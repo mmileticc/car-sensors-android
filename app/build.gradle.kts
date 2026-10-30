@@ -11,7 +11,7 @@ android {
 
     defaultConfig {
         applicationId = "dev.milinko.carsensorstestapp"
-        minSdk = 24
+        minSdk = 29
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"

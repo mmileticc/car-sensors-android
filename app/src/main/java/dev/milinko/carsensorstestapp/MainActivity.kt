@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
-        engine.stop()
+        engine.pauseIfIdle()
     }
 
     override fun onDestroy() {

@@ -57,12 +57,18 @@ class GpsTracker(
         prevSpeed = loc.speed
 
         val fix = GpsFix(
+            latitude = loc.latitude,
+            longitude = loc.longitude,
             speedMs = loc.speed,
             accuracyM = if (loc.hasAccuracy()) loc.accuracy else null,
             speedAccuracyMs = if (Build.VERSION.SDK_INT >= 26 && loc.hasSpeedAccuracy())
                 loc.speedAccuracyMetersPerSecond else null,
+            bearingDeg = if (loc.hasBearing()) loc.bearing else null,
+            altitudeM = if (loc.hasAltitude()) loc.altitude else null,
             accelRaw = raw,
             accelSmoothed = smoothedAccel,
+            fixElapsedNs = ts,
+            receivedElapsedNs = SystemClock.elapsedRealtimeNanos(),
             receivedAtMs = SystemClock.elapsedRealtime(),
         )
         last = fix

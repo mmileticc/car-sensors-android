@@ -1,6 +1,7 @@
 package dev.milinko.carsensorstestapp.ui.sections
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
@@ -16,17 +17,23 @@ import dev.milinko.carsensorstestapp.ui.formatClock
 
 @Composable
 fun TimerBar(timer: TimerUi, onToggle: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            formatClock(timer.elapsedMs),
-            color = if (timer.running) Palette.Text else Palette.Muted,
-            fontSize = 40.sp,
-            fontFamily = FontFamily.Monospace,
-        )
-        Button(onClick = onToggle) { Text(if (timer.running) "STOP" else "START") }
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                formatClock(timer.elapsedMs),
+                color = if (timer.running) Palette.Text else Palette.Muted,
+                fontSize = 40.sp,
+                fontFamily = FontFamily.Monospace,
+            )
+            Button(onClick = onToggle) { Text(if (timer.running) "STOP" else "START") }
+        }
+        timer.sessionPath?.let {
+            Text("snima: $it · ${timer.linesWritten} redova", color = Palette.Muted, fontSize = 12.sp)
+        }
+        timer.error?.let { Text(it, color = Palette.Bad, fontSize = 14.sp) }
     }
 }

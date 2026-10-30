@@ -25,12 +25,14 @@ class VibrationMeter {
         n++
     }
 
-    fun closeWindow() {
+    /** Closes the current window and returns its RMS. */
+    fun closeWindow(): Float {
         val rms = if (n > 0) kotlin.math.sqrt(sumSq / n).toFloat() else 0f
         sumSq = 0.0
         n = 0
         rmsHistory.addLast(rms)
         while (rmsHistory.size > HISTORY_SIZE) rmsHistory.removeFirst()
+        return rms
     }
 
     fun clear() = rmsHistory.clear()

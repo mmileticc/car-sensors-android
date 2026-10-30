@@ -11,7 +11,15 @@ data class UiState(
     val diagnostics: DiagnosticsUi = DiagnosticsUi(),
 )
 
-data class TimerUi(val running: Boolean = false, val elapsedMs: Long = 0L)
+data class TimerUi(
+    val running: Boolean = false,
+    val elapsedMs: Long = 0L,
+    /** Where the current session is written (relative to shared storage), while recording. */
+    val sessionPath: String? = null,
+    val linesWritten: Long = 0L,
+    /** Last problem starting or writing a session; null if everything is fine. */
+    val error: String? = null,
+)
 
 data class SpeedUi(
     val kmh: Float? = null,
