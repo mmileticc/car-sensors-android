@@ -23,7 +23,7 @@ object SessionFormat {
     )
     val GRAVITY = CsvSpec(
         "gravity.csv", listOf("t_ns", "x", "y", "z"),
-        "TYPE_GRAVITY vector, phone axes, m/s^2; points up (reads +g on x/y/z of the axis pointing up).",
+        "TYPE_GRAVITY vector, phone axes, m/s^2. At rest it equals the accelerometer reading, so it points up.",
     )
     val GPS = CsvSpec(
         "gps.csv",
