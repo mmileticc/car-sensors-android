@@ -5,11 +5,9 @@ import android.hardware.Sensor
 import android.os.SystemClock
 import dev.milinko.carsensorstestapp.math.Vec3
 import dev.milinko.carsensorstestapp.model.TurnInfo
+import dev.milinko.carsensorstestapp.model.VideoInfo
 import dev.milinko.carsensorstestapp.sensors.GpsFix
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * One recording session: owns the output files and turns samples into CSV lines.
@@ -20,6 +18,7 @@ class SessionLogger private constructor(
     private val store: SessionStore,
     private val writer: LineWriter,
     private val sensors: List<Sensor>,
+    private val video: VideoInfo?,
     private val startElapsedNs: Long,
     private val startWallMs: Long,
 ) {
@@ -39,6 +38,7 @@ class SessionLogger private constructor(
 
     init {
         writeMetadata(null)
+        video?.let { eventsOut.write(CsvLine().add(it.startElapsedNs).add("video_start").blank(5).toString()) }
         eventsOut.write(CsvLine().add(startElapsedNs).add("session_start").blank(5).toString())
     }
 
@@ -114,7 +114,7 @@ class SessionLogger private constructor(
     private fun writeMetadata(summary: SessionSummary?) {
         metadataFile.overwrite(
             SessionMetadata.build(
-                context, store.name, store.relativePath, startElapsedNs, startWallMs, sensors, summary,
+                context, store.name, store.relativePath, startElapsedNs, startWallMs, sensors, video, summary,
             ),
         )
     }
@@ -123,13 +123,12 @@ class SessionLogger private constructor(
         private const val NS_PER_MS = 1_000_000L
 
         /** Creates the session folder and files; throws on any storage problem. */
-        fun open(context: Context, sensors: List<Sensor>): SessionLogger {
-            val name = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date())
+        fun open(context: Context, sensors: List<Sensor>, name: String, video: VideoInfo?): SessionLogger {
             val store = SessionStore(context.contentResolver, name)
             val writer = LineWriter()
             try {
                 return SessionLogger(
-                    context.applicationContext, store, writer, sensors,
+                    context.applicationContext, store, writer, sensors, video,
                     SystemClock.elapsedRealtimeNanos(), System.currentTimeMillis(),
                 )
             } catch (e: Exception) {

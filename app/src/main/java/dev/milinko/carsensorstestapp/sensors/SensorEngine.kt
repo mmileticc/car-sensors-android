@@ -25,6 +25,7 @@ import dev.milinko.carsensorstestapp.model.TimerUi
 import dev.milinko.carsensorstestapp.model.TurnInfo
 import dev.milinko.carsensorstestapp.model.TurnUi
 import dev.milinko.carsensorstestapp.model.UiState
+import dev.milinko.carsensorstestapp.model.VideoInfo
 import dev.milinko.carsensorstestapp.model.VibrationUi
 
 /**
@@ -104,16 +105,22 @@ class SensorEngine(context: Context) : SensorEventListener {
         handler.post { if (!timer.running) stopSensors() }
     }
 
-    fun toggleRecording() {
-        handler.post { if (timer.running) stopRecording() else startRecording() }
+    /** Starts a session called [name]; [onResult] runs on the engine thread with whether it started. */
+    fun startRecording(name: String, video: VideoInfo?, onResult: (Boolean) -> Unit) {
+        handler.post { onResult(beginSession(name, video)) }
     }
 
-    fun release() {
+    /** Ends the session; [onDone] runs on the engine thread after the files are closed. */
+    fun stopRecording(onDone: () -> Unit) {
         handler.post {
-            if (timer.running) stopRecording()
-            stopSensors()
+            endSession()
+            onDone()
         }
-        thread.quitSafely()
+    }
+
+    /** Shows [message] in red under the timer until the next session starts. */
+    fun reportError(message: String) {
+        handler.post { startError = message }
     }
 
     private fun stopSensors() {
@@ -124,16 +131,17 @@ class SensorEngine(context: Context) : SensorEventListener {
         handler.removeCallbacks(ticker)
     }
 
-    private fun startRecording() {
+    private fun beginSession(name: String, video: VideoInfo?): Boolean {
+        if (timer.running) return false
         if (!active) {
             startError = "Senzori nisu aktivni (da li je data dozvola za lokaciju?)"
-            return
+            return false
         }
         val opened = try {
-            SessionLogger.open(appContext, usedSensors)
+            SessionLogger.open(appContext, usedSensors, name, video)
         } catch (e: Exception) {
             startError = "Ne mogu da otvorim sesiju: ${e.message ?: e.javaClass.simpleName}"
-            return
+            return false
         }
         startError = null
         logger = opened
@@ -143,9 +151,11 @@ class SensorEngine(context: Context) : SensorEventListener {
         lastLoggedTurn = null
         clockLagMinNs = Long.MAX_VALUE
         clockLagMaxNs = Long.MIN_VALUE
+        return true
     }
 
-    private fun stopRecording() {
+    private fun endSession() {
+        if (!timer.running) return
         timer.toggle(SystemClock.elapsedRealtime())
         val finished = logger ?: return
         logger = null

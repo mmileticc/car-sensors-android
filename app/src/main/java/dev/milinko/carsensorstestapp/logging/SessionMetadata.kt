@@ -4,6 +4,7 @@ import android.content.Context
 import android.hardware.Sensor
 import android.os.Build
 import dev.milinko.carsensorstestapp.model.RateInfo
+import dev.milinko.carsensorstestapp.model.VideoInfo
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -33,6 +34,7 @@ object SessionMetadata {
         startElapsedNs: Long,
         startWallMs: Long,
         sensors: List<Sensor>,
+        video: VideoInfo?,
         summary: SessionSummary?,
     ): String {
         val root = JSONObject()
@@ -43,6 +45,7 @@ object SessionMetadata {
         root.put("device", deviceInfo())
         root.put("time", timeInfo(startElapsedNs, startWallMs, summary))
         root.put("sensors", JSONArray(sensors.map(::sensorInfo)))
+        root.put("video", video?.let(::videoInfo) ?: JSONObject.NULL)
         root.put("conventions", conventions())
         root.put("files", filesInfo())
         if (summary != null) root.put("summary", summaryInfo(summary))
@@ -78,6 +81,18 @@ object SessionMetadata {
         }
         return time
     }
+
+    private fun videoInfo(v: VideoInfo) = JSONObject()
+        .put("path", v.relativePath)
+        .put("file", v.fileName)
+        .put("width_px", v.widthPx)
+        .put("height_px", v.heightPx)
+        .put("bitrate_bps", v.bitrateBps)
+        .put("frame_rate", v.frameRate)
+        .put("audio", "microphone (narration + cabin sound), AAC mono")
+        .put("start_elapsed_ns", v.startElapsedNs)
+        .put("alignment_note", "start_elapsed_ns is approximate (~100-300 ms); " +
+            "align exactly with the on-screen timer, which shows time since session start")
 
     private fun sensorInfo(s: Sensor) = JSONObject()
         .put("type", s.stringType)
