@@ -38,65 +38,24 @@ class SessionLogger private constructor(
 
     init {
         writeMetadata(null)
-        video?.let { eventsOut.write(CsvLine().add(it.startElapsedNs).add("video_start").blank(5).toString()) }
-        eventsOut.write(CsvLine().add(startElapsedNs).add("session_start").blank(5).toString())
+        video?.let { eventsOut.write(markerRow(it.startElapsedNs, "video_start")) }
+        eventsOut.write(markerRow(startElapsedNs, "session_start"))
     }
 
     private fun channel(spec: CsvSpec): LineWriter.Channel =
         writer.open(store.create(spec.fileName, "text/csv").openStream(), spec.header)
 
-    fun accel(tNs: Long, v: Vec3) = vec(accelOut, tNs, v)
-    fun gyro(tNs: Long, v: Vec3) = vec(gyroOut, tNs, v)
-    fun gravity(tNs: Long, v: Vec3) = vec(gravityOut, tNs, v)
-
-    private fun vec(out: LineWriter.Channel, tNs: Long, v: Vec3) {
-        out.write(CsvLine().add(tNs).add(v.x).add(v.y).add(v.z).toString())
-    }
-
-    fun gps(fix: GpsFix) {
-        gpsOut.write(
-            CsvLine().add(fix.fixElapsedNs).add(fix.receivedElapsedNs)
-                .add(fix.latitude).add(fix.longitude)
-                .add(fix.speedMs).add(fix.speedAccuracyMs).add(fix.accuracyM)
-                .add(fix.bearingDeg).add(fix.altitudeM)
-                .add(fix.accelRaw).add(fix.accelSmoothed)
-                .toString(),
-        )
-    }
-
-    fun derived(s: DerivedSample) {
-        derivedOut.write(
-            CsvLine().add(s.tNs).add(s.gpsAgeMs)
-                .add(s.speedMs).add(s.gpsAccuracyM).add(s.speedAccuracyMs).add(s.gpsAccel)
-                .add(s.longAccel).add(s.latAccel).add(s.yawRate).add(s.speedTimesYaw)
-                .add(s.vibRms).add(s.vibSmoothed).add(s.inTurn).add(s.up != null && s.forward != null)
-                .add(s.up?.x).add(s.up?.y).add(s.up?.z)
-                .add(s.forward?.x).add(s.forward?.y).add(s.forward?.z)
-                .add(s.left?.x).add(s.left?.y).add(s.left?.z)
-                .add(s.accelHz).add(s.gyroHz)
-                .toString(),
-        )
-    }
-
-    fun device(tNs: Long, r: DeviceReading) {
-        deviceOut.write(
-            CsvLine().add(tNs).add(r.batteryTempC).add(r.batteryPercent?.toLong()).add(r.thermalStatus?.toLong())
-                .toString(),
-        )
-    }
-
-    fun turn(t: TurnInfo) {
-        eventsOut.write(
-            CsvLine().add(t.endedAtMs * NS_PER_MS).add("turn")
-                .add(if (t.left) "left" else "right")
-                .add(t.angleDeg).add(t.durationS).add(t.peakLateral).add(t.kind.label)
-                .toString(),
-        )
-    }
+    fun accel(tNs: Long, v: Vec3) = accelOut.write(vectorRow(tNs, v))
+    fun gyro(tNs: Long, v: Vec3) = gyroOut.write(vectorRow(tNs, v))
+    fun gravity(tNs: Long, v: Vec3) = gravityOut.write(vectorRow(tNs, v))
+    fun gps(fix: GpsFix) = gpsOut.write(fix.toCsvRow())
+    fun derived(s: DerivedSample) = derivedOut.write(s.toCsvRow())
+    fun device(tNs: Long, r: DeviceReading) = deviceOut.write(deviceRow(tNs, r))
+    fun turn(t: TurnInfo) = eventsOut.write(t.toCsvRow())
 
     /** Finishes the files and writes the final session.json. Returns an error message, if any. */
     fun close(summary: SessionSummary): String? {
-        eventsOut.write(CsvLine().add(summary.endElapsedNs).add("session_stop").blank(5).toString())
+        eventsOut.write(markerRow(summary.endElapsedNs, "session_stop"))
         writer.close()
         val finalSummary = SessionSummary(
             summary.endElapsedNs, summary.accelRate, summary.gyroRate, summary.gpsRate,
@@ -120,8 +79,6 @@ class SessionLogger private constructor(
     }
 
     companion object {
-        private const val NS_PER_MS = 1_000_000L
-
         /** Creates the session folder and files; throws on any storage problem. */
         fun open(context: Context, sensors: List<Sensor>, name: String, video: VideoInfo?): SessionLogger {
             val store = SessionStore(context.contentResolver, name)
