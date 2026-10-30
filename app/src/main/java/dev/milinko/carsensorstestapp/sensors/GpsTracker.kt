@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
-import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
 
@@ -63,8 +62,7 @@ class GpsTracker(
             longitude = loc.longitude,
             speedMs = loc.speed,
             accuracyM = if (loc.hasAccuracy()) loc.accuracy else null,
-            speedAccuracyMs = if (Build.VERSION.SDK_INT >= 26 && loc.hasSpeedAccuracy())
-                loc.speedAccuracyMetersPerSecond else null,
+            speedAccuracyMs = if (loc.hasSpeedAccuracy()) loc.speedAccuracyMetersPerSecond else null,
             bearingDeg = if (loc.hasBearing()) loc.bearing else null,
             altitudeM = if (loc.hasAltitude()) loc.altitude else null,
             accelRaw = raw,
