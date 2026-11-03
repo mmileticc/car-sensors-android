@@ -113,13 +113,16 @@ class RecordingService : Service() {
             NotificationChannel(CHANNEL_ID, "Snimanje vožnje", NotificationManager.IMPORTANCE_LOW),
         )
         val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+            this, 0,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("Snimanje vožnje u toku")
             .setContentText("Senzori, GPS, ekran i mikrofon se snimaju")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true)
+            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(open)
             .build()
         val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION or
