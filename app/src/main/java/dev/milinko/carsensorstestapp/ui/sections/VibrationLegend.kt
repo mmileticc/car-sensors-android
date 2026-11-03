@@ -34,8 +34,10 @@ fun VibrationLegend(onDismiss: () -> Unit) {
                 Item(Palette.OtherLine, "O = OSTALO", "Isto kao RUPA, sivo.")
                 Text(
                     "Pritisni dugme POSLE prelaska, ne tokom njega. Pozadinu aplikacija sama nađe, a ako nema jasnog skoka, ostaje samo linija.\n\n" +
-                        "Skala: obe trake imaju istu, korensku skalu (0,25 / 1 / 4 m/s²), da se vide i mali skokovi. " +
-                        "Dugmad 30 s / 5 min / Sve menjaju koliko istorije se vidi.",
+                        "Jak udar (rupa) se vidi u obe trake: u PUT kao jasan skok, a u MOTOR kao kratak skok, " +
+                        "jer udar ima i brze komponente. Čistiji pokazatelj rupe je PUT.\n\n" +
+                        "Skala: svaka traka ima svoju fiksnu, korensku skalu u m/s² (MOTOR 0,5 / 2 / 8, PUT 0,25 / 1 / 4), " +
+                        "da se vide i mali skokovi. Dugmad 30 s / 5 min / Sve menjaju koliko istorije se vidi.",
                     fontSize = 13.sp,
                 )
             }

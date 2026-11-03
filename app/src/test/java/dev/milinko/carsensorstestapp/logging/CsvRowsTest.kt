@@ -3,6 +3,7 @@ package dev.milinko.carsensorstestapp.logging
 import dev.milinko.carsensorstestapp.math.Vec3
 import dev.milinko.carsensorstestapp.model.TurnInfo
 import dev.milinko.carsensorstestapp.model.TurnKind
+import dev.milinko.carsensorstestapp.sensors.GpsFix
 import dev.milinko.carsensorstestapp.sensors.gpsFix
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -72,5 +73,56 @@ class CsvRowsTest {
         assertEquals("0.8", row[cols.indexOf("duration_s")])
         assertEquals("speed_bump", row[cols.indexOf("kind")])
         assertEquals("", row[cols.indexOf("direction")])
+    }
+
+    @Test
+    fun everyDerivedValueLandsInTheColumnWithItsName() {
+        val sample = DerivedSample(
+            tNs = 11L, gpsAgeMs = 22L, speedMs = 3.5f, gpsAccuracyM = 4.5f, speedAccuracyMs = 5.5f,
+            gpsAccel = 6.5f, longAccel = 7.5f, latAccel = 8.5f, yawRate = 9.5f,
+            vibTotal = 10.5f, vibEngine = 11.5f, vibRoad = 12.5f, inTurn = true,
+            up = Vec3(13.5f, 14.5f, 15.5f), forward = Vec3(16.5f, 17.5f, 18.5f), left = Vec3(19.5f, 20.5f, 21.5f),
+            accelHz = 22.5f, gyroHz = 23.5f,
+        )
+        val cols = SessionFormat.DERIVED.columns
+        val row = sample.toCsvRow().split(",")
+        fun at(name: String) = row[cols.indexOf(name)]
+        assertEquals("11", at("t_ns"))
+        assertEquals("22", at("gps_age_ms"))
+        assertEquals("3.5", at("speed_ms"))
+        assertEquals("4.5", at("gps_acc_m"))
+        assertEquals("5.5", at("speed_acc_ms"))
+        assertEquals("6.5", at("gps_accel_ms2"))
+        assertEquals("7.5", at("long_accel_ms2"))
+        assertEquals("8.5", at("lat_accel_ms2"))
+        assertEquals("9.5", at("yaw_rate_rad_s"))
+        assertEquals("10.5", at("vib_total_ms2"))
+        assertEquals("11.5", at("vib_engine_ms2"))
+        assertEquals("12.5", at("vib_road_ms2"))
+        assertEquals("1", at("in_turn"))
+        assertEquals("1", at("axes_calibrated"))
+        assertEquals("13.5", at("up_x")); assertEquals("15.5", at("up_z"))
+        assertEquals("16.5", at("fwd_x")); assertEquals("18.5", at("fwd_z"))
+        assertEquals("19.5", at("left_x")); assertEquals("21.5", at("left_z"))
+        assertEquals("22.5", at("acc_hz"))
+        assertEquals("23.5", at("gyro_hz"))
+        assertEquals("33.25", at("speed_x_yaw_ms2"))
+    }
+
+    @Test
+    fun everyGpsValueLandsInTheColumnWithItsName() {
+        val fix = GpsFix(
+            latitude = 44.5, longitude = 20.25, speedMs = 3.5f, accuracyM = 4.5f, speedAccuracyMs = 5.5f,
+            bearingDeg = 6.5f, altitudeM = 7.5, accelRaw = 8.5f, accelSmoothed = 9.5f,
+            fixElapsedNs = 111L, receivedElapsedNs = 222L, receivedAtMs = 333L,
+        )
+        val cols = SessionFormat.GPS.columns
+        val row = fix.toCsvRow().split(",")
+        fun at(name: String) = row[cols.indexOf(name)]
+        assertEquals("111", at("t_ns")); assertEquals("222", at("received_ns"))
+        assertEquals("44.5", at("lat")); assertEquals("20.25", at("lon"))
+        assertEquals("3.5", at("speed_ms")); assertEquals("5.5", at("speed_acc_ms")); assertEquals("4.5", at("acc_m"))
+        assertEquals("6.5", at("bearing_deg")); assertEquals("7.5", at("altitude_m"))
+        assertEquals("8.5", at("accel_raw_ms2")); assertEquals("9.5", at("accel_smoothed_ms2"))
     }
 }

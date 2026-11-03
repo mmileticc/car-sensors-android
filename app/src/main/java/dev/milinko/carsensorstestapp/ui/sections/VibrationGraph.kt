@@ -29,9 +29,14 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
-/** Both lanes use the same fixed scale, so heights can be compared; the scale is a square root. */
-internal const val GRAPH_MAX = 4f
-private val TICKS = listOf(0.25f, 1f, 4f)
+/**
+ * Each lane has a fixed square-root scale: engine 0 to 8 m/s^2 (a hard bump reaches 7 or more there),
+ * road 0 to 4. Fixed means heights can be compared over time; square root keeps small values visible.
+ */
+private class LaneScale(val max: Float, val ticks: List<Float>)
+
+private val ENGINE_SCALE = LaneScale(8f, listOf(0.5f, 2f, 8f))
+private val ROAD_SCALE = LaneScale(4f, listOf(0.25f, 1f, 4f))
 
 /**
  * Two lanes that share one time axis: engine band on top, road band below. Shaded regions and
@@ -66,9 +71,10 @@ fun VibrationGraph(g: GraphUi) {
             m.span?.let { drawBand(xOf(it.startMs), xOf(it.endMs), plotBottom, m.kind.tintColor) }
         }
 
-        for (top in listOf(engineTop, roadTop)) drawGrid(measurer, top, laneHeight, gutter)
-        drawBandLine(Palette.EngineLine, g.engine, gutter, plotWidth, engineTop, laneHeight)
-        drawBandLine(Palette.RoadLine, g.road, gutter, plotWidth, roadTop, laneHeight)
+        drawGrid(measurer, engineTop, laneHeight, gutter, ENGINE_SCALE)
+        drawGrid(measurer, roadTop, laneHeight, gutter, ROAD_SCALE)
+        drawBandLine(Palette.EngineLine, g.engine, gutter, plotWidth, engineTop, laneHeight, ENGINE_SCALE)
+        drawBandLine(Palette.RoadLine, g.road, gutter, plotWidth, roadTop, laneHeight, ROAD_SCALE)
 
         // idle: solid lines at both ends; markers: dashed line at the moment of the press
         g.idle.forEach { idle ->
@@ -100,24 +106,30 @@ private fun DrawScope.drawBand(x0: Float, x1: Float, bottom: Float, color: Color
     drawRect(color, Offset(left, 0f), Size(max(2f, kotlin.math.abs(x1 - x0)), bottom))
 }
 
-private fun yOf(top: Float, laneHeight: Float, value: Float): Float {
-    val v = value.coerceIn(0f, GRAPH_MAX)
-    return top + laneHeight * (1f - sqrt(v / GRAPH_MAX))
+private fun yOf(top: Float, laneHeight: Float, scale: LaneScale, value: Float): Float {
+    val v = value.coerceIn(0f, scale.max)
+    return top + laneHeight * (1f - sqrt(v / scale.max))
 }
 
-private fun DrawScope.drawGrid(measurer: TextMeasurer, top: Float, laneHeight: Float, gutter: Float) {
+private fun DrawScope.drawGrid(
+    measurer: TextMeasurer, top: Float, laneHeight: Float, gutter: Float, scale: LaneScale,
+) {
     val style = TextStyle(color = Palette.Muted, fontSize = 9.sp)
-    for (tick in TICKS) {
-        val y = yOf(top, laneHeight, tick)
+    for (tick in scale.ticks) {
+        val y = yOf(top, laneHeight, scale, tick)
         drawLine(Palette.GraphGrid, Offset(gutter, y), Offset(size.width, y), 1f)
-        val label = if (tick < 1f) "0,25" else tick.toInt().toString()
+        val label = when {
+            tick == 0.25f -> "0,25"
+            tick == 0.5f -> "0,5"
+            else -> tick.toInt().toString()
+        }
         drawText(measurer, label, Offset(2.dp.toPx(), y - 6.dp.toPx()), style)
     }
 }
 
 /** Polyline of [values] (one per time bucket); NaN breaks the line. */
 private fun DrawScope.drawBandLine(
-    color: Color, values: List<Float>, left: Float, width: Float, top: Float, laneHeight: Float,
+    color: Color, values: List<Float>, left: Float, width: Float, top: Float, laneHeight: Float, scale: LaneScale,
 ) {
     if (values.isEmpty()) return
     val path = Path()
@@ -127,7 +139,7 @@ private fun DrawScope.drawBandLine(
             penDown = false
         } else {
             val x = left + width * (i + 0.5f) / values.size
-            val y = yOf(top, laneHeight, v)
+            val y = yOf(top, laneHeight, scale, v)
             if (penDown) path.lineTo(x, y) else path.moveTo(x, y)
             penDown = true
         }
