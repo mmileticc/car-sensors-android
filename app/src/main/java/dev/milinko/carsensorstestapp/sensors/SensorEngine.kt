@@ -366,9 +366,9 @@ class SensorEngine(context: Context) : SensorEventListener {
     /** The data the graph needs for the selected range: bucketed bands plus the button overlays. */
     private fun buildGraph(nowMs: Long): GraphUi {
         val zero = sessionStartMs ?: timeline.firstMs ?: nowMs
-        val window = graphRange.windowMs
-        val from = if (window != null) nowMs - window else zero
-        val to = maxOf(nowMs, from + MIN_ALL_SPAN_MS)
+        val window = GraphWindow.compute(graphRange, nowMs, zero, GRAPH_BUCKETS)
+        val from = window.fromMs
+        val to = window.toMs
         val buckets = timeline.bucketMax(from, to, GRAPH_BUCKETS)
         val (idle, markers) = events.overlays(from, to, nowMs)
         return GraphUi(
@@ -441,7 +441,6 @@ class SensorEngine(context: Context) : SensorEventListener {
         const val FLASH_MS = 2_000L
         const val RECENT_WINDOWS = 10
         const val GRAPH_BUCKETS = 240
-        const val MIN_ALL_SPAN_MS = 10_000L
         const val STANDSTILL_MS = 0.3f
     }
 }
