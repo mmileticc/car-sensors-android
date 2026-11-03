@@ -19,6 +19,10 @@ data class TimerUi(
     val linesWritten: Long = 0L,
     /** Last problem starting or writing a session; null if everything is fine. */
     val error: String? = null,
+    /** True between pressing LERO to start and to end an idle interval. */
+    val idleActive: Boolean = false,
+    /** The last button press for about two seconds, so it is also visible in the screen recording. */
+    val flash: String? = null,
 )
 
 data class SpeedUi(
@@ -50,7 +54,27 @@ data class TurnInfo(
 
 enum class TurnKind(val label: String) { CURVE("krivina"), INTERSECTION("raskrsnica") }
 
-data class VibrationUi(val current: Float = 0f, val history: List<Float> = emptyList())
+data class VibrationUi(
+    /** Engine band (above 10 Hz), averaged over the last second, m/s^2. */
+    val engine: Float = 0f,
+    /** Road band (vertical, 1 to 10 Hz), averaged over the last second, m/s^2. */
+    val road: Float = 0f,
+    val graph: GraphUi = GraphUi(),
+)
+
+/** Everything the vibration graph draws; times are SystemClock.elapsedRealtime() milliseconds. */
+data class GraphUi(
+    val range: GraphRange = GraphRange.SEC_30,
+    /** Maximum per time bucket; NaN where there is no data. */
+    val engine: List<Float> = emptyList(),
+    val road: List<Float> = emptyList(),
+    val fromMs: Long = 0L,
+    val toMs: Long = 0L,
+    /** The moment shown as 0:00 on the whole-session axis (session start). */
+    val zeroMs: Long = 0L,
+    val idle: List<TimeSpan> = emptyList(),
+    val markers: List<MarkerOverlay> = emptyList(),
+)
 
 data class RateInfo(val hz: Float = 0f, val jitterMs: Float = 0f)
 

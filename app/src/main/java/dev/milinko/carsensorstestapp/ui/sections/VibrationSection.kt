@@ -1,57 +1,68 @@
 package dev.milinko.carsensorstestapp.ui.sections
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.milinko.carsensorstestapp.model.GraphRange
 import dev.milinko.carsensorstestapp.model.VibrationUi
 import dev.milinko.carsensorstestapp.ui.Palette
 import dev.milinko.carsensorstestapp.ui.formatNumber
-import kotlin.math.max
-
-private const val HISTORY_POINTS = 100
-private const val MIN_SCALE = 0.5f
 
 @Composable
-fun VibrationSection(vibration: VibrationUi) {
-    Column {
-        Text(
-            "VIBRACIJE  ${formatNumber(vibration.current, 2)} m/s²",
-            color = Palette.Text,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        VibrationGraph(vibration.history)
+fun VibrationSection(vibration: VibrationUi, onRange: (GraphRange) -> Unit) {
+    var showLegend by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column {
+                Text("VIBRACIJE", color = Palette.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "motor ${formatNumber(vibration.engine, 2)} · put ${formatNumber(vibration.road, 2)} m/s²",
+                    color = Palette.Muted,
+                    fontSize = 13.sp,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                GraphRange.entries.forEach { range ->
+                    Chip(range.label, selected = range == vibration.graph.range) { onRange(range) }
+                }
+                Chip("i", selected = false) { showLegend = true }
+            }
+        }
+        VibrationGraph(vibration.graph)
     }
+    if (showLegend) VibrationLegend { showLegend = false }
 }
 
 @Composable
-private fun VibrationGraph(history: List<Float>) {
-    Canvas(
+private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        text,
+        color = if (selected) Palette.Text else Palette.Muted,
+        fontSize = 14.sp,
+        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
         modifier = Modifier
-            .fillMaxWidth()
-            .height(90.dp)
-            .background(Palette.GraphBackground),
-    ) {
-        if (history.size < 2) return@Canvas
-        val top = max(MIN_SCALE, history.max())
-        val path = Path()
-        history.forEachIndexed { i, v ->
-            val x = size.width * (i + HISTORY_POINTS - history.size) / (HISTORY_POINTS - 1f)
-            val y = size.height * (1f - (v / top).coerceIn(0f, 1f))
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        drawPath(path, Palette.Warn, style = Stroke(width = 3f))
-        drawLine(Palette.GraphBaseline, Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f))
-    }
+            .background(if (selected) Palette.Chip else Palette.Background, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    )
 }

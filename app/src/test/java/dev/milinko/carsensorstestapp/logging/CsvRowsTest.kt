@@ -25,27 +25,26 @@ class CsvRowsTest {
         assertEquals(SessionFormat.GPS.columns.size, fields(gpsFix(accel = null).toCsvRow()))
     }
 
+    private fun sample(speedMs: Float? = 10f, axes: Boolean = true) = DerivedSample(
+        tNs = 1L, gpsAgeMs = speedMs?.let { 100L }, speedMs = speedMs, gpsAccuracyM = speedMs?.let { 3f },
+        speedAccuracyMs = speedMs?.let { 0.3f }, gpsAccel = null, longAccel = null, latAccel = null,
+        yawRate = 0.3f, vibTotal = 1f, vibEngine = 0.9f, vibRoad = 0.2f, inTurn = true,
+        up = if (axes) Vec3(0f, 0f, 1f) else null,
+        forward = if (axes) Vec3(1f, 0f, 0f) else null,
+        left = if (axes) Vec3(0f, 1f, 0f) else null,
+        accelHz = 420f, gyroHz = 420f,
+    )
+
     @Test
     fun derivedRowMatchesHeaderWithAndWithoutAxes() {
-        val full = DerivedSample(
-            1L, 100L, 10f, 3f, 0.3f, 0.5f, 0.4f, 1f, 0.2f, 0.01f, 0.02f, true,
-            Vec3(0f, 0f, 1f), Vec3(1f, 0f, 0f), Vec3(0f, 1f, 0f), 400f, 400f,
-        )
-        val empty = DerivedSample(
-            1L, null, null, null, null, null, null, null, 0f, 0f, 0f, false,
-            null, null, null, 0f, 0f,
-        )
-        assertEquals(SessionFormat.DERIVED.columns.size, fields(full.toCsvRow()))
-        assertEquals(SessionFormat.DERIVED.columns.size, fields(empty.toCsvRow()))
+        assertEquals(SessionFormat.DERIVED.columns.size, fields(sample().toCsvRow()))
+        assertEquals(SessionFormat.DERIVED.columns.size, fields(sample(speedMs = null, axes = false).toCsvRow()))
     }
 
     @Test
     fun speedTimesYawIsTheProductAndEmptyWithoutGps() {
-        val s = DerivedSample(
-            1L, null, 10f, null, null, null, null, null, 0.3f, 0f, 0f, false, null, null, null, 0f, 0f,
-        )
-        assertEquals(3f, s.speedTimesYaw!!, 1e-6f)
-        assertTrue(s.copy(speedMs = null).speedTimesYaw == null)
+        assertEquals(3f, sample().speedTimesYaw!!, 1e-6f)
+        assertTrue(sample(speedMs = null).speedTimesYaw == null)
     }
 
     @Test
@@ -54,12 +53,24 @@ class CsvRowsTest {
         assertEquals(SessionFormat.DEVICE.columns.size, fields(deviceRow(1L, DeviceReading(null, null, null))))
         val turn = TurnInfo(true, 87f, 5f, 3f, TurnKind.INTERSECTION, 12_000L)
         assertEquals(SessionFormat.EVENTS.columns.size, fields(turn.toCsvRow()))
-        assertEquals(SessionFormat.EVENTS.columns.size, fields(markerRow(1L, "session_start")))
+        assertEquals(SessionFormat.EVENTS.columns.size, fields(eventRow(1L, "session_start")))
+        assertEquals(SessionFormat.EVENTS.columns.size, fields(eventRow(1L, "marker", "pothole")))
+        assertEquals(SessionFormat.EVENTS.columns.size, fields(eventRow(1L, "marker_span", "pothole", 0.8f)))
     }
 
     @Test
     fun turnTimestampIsConvertedFromMillisToNanos() {
         val turn = TurnInfo(false, 90f, 4f, 2f, TurnKind.CURVE, 12_000L)
         assertEquals("12000000000", turn.toCsvRow().split(",")[0])
+    }
+
+    @Test
+    fun eventRowPutsKindAndDurationInTheirColumns() {
+        val cols = SessionFormat.EVENTS.columns
+        val row = eventRow(7L, "marker_span", "speed_bump", 0.8f).split(",")
+        assertEquals("marker_span", row[cols.indexOf("type")])
+        assertEquals("0.8", row[cols.indexOf("duration_s")])
+        assertEquals("speed_bump", row[cols.indexOf("kind")])
+        assertEquals("", row[cols.indexOf("direction")])
     }
 }

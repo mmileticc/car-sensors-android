@@ -64,6 +64,9 @@ class MainActivity : ComponentActivity() {
                 locationPermitted = locationPermitted,
                 onRequestPermission = { requestLocation() },
                 onToggleRecording = ::onToggleRecording,
+                onGraphRange = engine::setGraphRange,
+                onToggleIdle = engine::toggleIdle,
+                onMarker = engine::addMarker,
             )
         }
     }

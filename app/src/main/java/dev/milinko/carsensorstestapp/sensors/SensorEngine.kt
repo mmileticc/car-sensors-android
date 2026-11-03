@@ -22,6 +22,9 @@ import dev.milinko.carsensorstestapp.model.AccelUi
 import dev.milinko.carsensorstestapp.model.DiagnosticsUi
 import dev.milinko.carsensorstestapp.model.SpeedUi
 import dev.milinko.carsensorstestapp.model.TimerUi
+import dev.milinko.carsensorstestapp.model.GraphRange
+import dev.milinko.carsensorstestapp.model.GraphUi
+import dev.milinko.carsensorstestapp.model.MarkerKind
 import dev.milinko.carsensorstestapp.model.TurnInfo
 import dev.milinko.carsensorstestapp.model.TurnUi
 import dev.milinko.carsensorstestapp.model.UiState
@@ -50,6 +53,8 @@ class SensorEngine(context: Context) : SensorEventListener {
     private val gravity = GravityTracker()
     private val forwardAxis = ForwardAxisEstimator()
     private val vibration = VibrationMeter()
+    private val timeline = VibrationTimeline()
+    private val events = EventTracker()
     private val turns = TurnDetector()
     private val timer = SessionTimer()
     private val deviceMonitor = DeviceMonitor(appContext)
@@ -78,6 +83,10 @@ class SensorEngine(context: Context) : SensorEventListener {
     private var logger: SessionLogger? = null
     private var startError: String? = null
     private var lastLoggedTurn: TurnInfo? = null
+    private var graphRange = GraphRange.SEC_30
+    private val engineRecent = ArrayDeque<Float>()
+    private val roadRecent = ArrayDeque<Float>()
+    private var sessionStartMs: Long? = null
     private var clockLagMinNs = Long.MAX_VALUE
     private var clockLagMaxNs = Long.MIN_VALUE
 
@@ -114,6 +123,28 @@ class SensorEngine(context: Context) : SensorEventListener {
         handler.post {
             endSession()
             onDone()
+        }
+    }
+
+    fun setGraphRange(range: GraphRange) {
+        handler.post { graphRange = range }
+    }
+
+    /** The LERO button: starts or ends an idle interval. Ignored when no session is being recorded. */
+    fun toggleIdle() {
+        handler.post {
+            val log = logger ?: return@post
+            val started = events.toggleIdle(SystemClock.elapsedRealtime())
+            log.idle(started, SystemClock.elapsedRealtimeNanos())
+        }
+    }
+
+    /** A point marker (pothole, speed bump, other). Ignored when no session is being recorded. */
+    fun addMarker(kind: MarkerKind) {
+        handler.post {
+            val log = logger ?: return@post
+            events.addMarker(kind, SystemClock.elapsedRealtime())
+            log.marker(kind, SystemClock.elapsedRealtimeNanos())
         }
     }
 
@@ -166,6 +197,9 @@ class SensorEngine(context: Context) : SensorEventListener {
         // Zero of the on-screen timer == start_elapsed_ns in session.json, so video and log line up exactly.
         timer.toggle(opened.startElapsedNs / NS_PER_MS)
         vibration.clear()
+        timeline.clear()
+        events.clear()
+        sessionStartMs = opened.startElapsedNs / NS_PER_MS
         turns.clearHistory()
         lastLoggedTurn = null
         clockLagMinNs = Long.MAX_VALUE
@@ -175,9 +209,16 @@ class SensorEngine(context: Context) : SensorEventListener {
 
     private fun endSession() {
         if (!timer.running) return
-        timer.toggle(SystemClock.elapsedRealtime())
+        val nowMs = SystemClock.elapsedRealtime()
+        timer.toggle(nowMs)
         val finished = logger ?: return
         logger = null
+        if (events.idleActive) {
+            events.toggleIdle(nowMs)
+            finished.idle(false, SystemClock.elapsedRealtimeNanos())
+        }
+        events.finalizeDue(nowMs, timeline, force = true).forEach { finished.markerSpan(it.kind, it.atMs, it.span) }
+        sessionStartMs = null
         val summary = SessionSummary(
             endElapsedNs = SystemClock.elapsedRealtimeNanos(),
             accelRate = accelRate.rate,
@@ -216,7 +257,7 @@ class SensorEngine(context: Context) : SensorEventListener {
         val linear = a - gravity.gravity
         val horizontal = linear - up * (linear dot up)
 
-        vibration.onLinearAccel(linear, dt)
+        vibration.onLinearAccel(linear, up, dt)
         smoothedHorizontal.update(horizontal, dt)
         horizontalSum += horizontal
         horizontalCount++
@@ -261,7 +302,15 @@ class SensorEngine(context: Context) : SensorEventListener {
     private fun publish() {
         val now = SystemClock.elapsedRealtime()
         val nowNs = SystemClock.elapsedRealtimeNanos()
-        val vibRms = vibration.closeWindow()
+        val window = vibration.closeWindow()
+        val sensorHz = accelRate.rate.hz.toDouble()
+        if (vibration.needsRetune(sensorHz)) vibration.retune(sensorHz)
+        timeline.add(now, window.engine, window.road)
+        engineRecent.addLast(window.engine); roadRecent.addLast(window.road)
+        while (engineRecent.size > RECENT_WINDOWS) { engineRecent.removeFirst(); roadRecent.removeFirst() }
+        logger?.let { log ->
+            events.finalizeDue(now, timeline).forEach { log.markerSpan(it.kind, it.atMs, it.span) }
+        }
         if (tickCount++ % GPS_ENABLED_EVERY_TICKS == 0L) gpsEnabled = gps.enabled
 
         val up = gravity.up
@@ -271,7 +320,7 @@ class SensorEngine(context: Context) : SensorEventListener {
         lateralNow = axes?.lateral(horizontal)
         val fix = gps.fresh(now)
 
-        logTick(nowNs, now, fix, axes, up, longitudinal, vibRms)
+        logTick(nowNs, now, fix, axes, up, longitudinal, window)
 
         state = UiState(
             gpsEnabled = gpsEnabled,
@@ -281,6 +330,8 @@ class SensorEngine(context: Context) : SensorEventListener {
                 sessionPath = logger?.relativePath,
                 linesWritten = logger?.linesWritten ?: 0L,
                 error = logger?.error ?: startError,
+                idleActive = events.idleActive,
+                flash = events.lastLabel?.takeIf { now - events.lastAtMs < FLASH_MS },
             ),
             speed = SpeedUi(
                 kmh = fix?.let { it.speedMs * MS_TO_KMH },
@@ -295,13 +346,40 @@ class SensorEngine(context: Context) : SensorEventListener {
                 nowMs = now,
                 lateral = lateralNow,
             ),
-            vibration = VibrationUi(vibration.current, vibration.history),
+            vibration = VibrationUi(
+                engine = recentMean(engineRecent),
+                road = recentMean(roadRecent),
+                graph = buildGraph(now),
+            ),
             diagnostics = DiagnosticsUi(
                 accelerometer = accelRate.rate,
                 gyroscope = gyroRate.rate,
                 gps = gps.rate.rate,
                 axesCalibrated = axes != null,
             ),
+        )
+    }
+
+    private fun recentMean(values: ArrayDeque<Float>): Float =
+        if (values.isEmpty()) 0f else values.average().toFloat()
+
+    /** The data the graph needs for the selected range: bucketed bands plus the button overlays. */
+    private fun buildGraph(nowMs: Long): GraphUi {
+        val zero = sessionStartMs ?: timeline.firstMs ?: nowMs
+        val window = graphRange.windowMs
+        val from = if (window != null) nowMs - window else zero
+        val to = maxOf(nowMs, from + MIN_ALL_SPAN_MS)
+        val buckets = timeline.bucketMax(from, to, GRAPH_BUCKETS)
+        val (idle, markers) = events.overlays(from, to, nowMs)
+        return GraphUi(
+            range = graphRange,
+            engine = buckets.engine.asList(),
+            road = buckets.road.asList(),
+            fromMs = from,
+            toMs = to,
+            zeroMs = zero,
+            idle = idle,
+            markers = markers,
         )
     }
 
@@ -313,7 +391,7 @@ class SensorEngine(context: Context) : SensorEventListener {
         axes: VehicleAxes?,
         up: Vec3?,
         longitudinal: Float?,
-        vibRms: Float,
+        window: VibrationWindow,
     ) {
         val log = logger ?: return
         log.derived(
@@ -327,8 +405,9 @@ class SensorEngine(context: Context) : SensorEventListener {
                 longAccel = longitudinal,
                 latAccel = lateralNow,
                 yawRate = turns.yawRate,
-                vibRms = vibRms,
-                vibSmoothed = vibration.current,
+                vibTotal = window.total,
+                vibEngine = window.engine,
+                vibRoad = window.road,
                 inTurn = turns.inTurn,
                 up = up,
                 forward = axes?.forward,
@@ -359,6 +438,10 @@ class SensorEngine(context: Context) : SensorEventListener {
         const val MAX_DT_S = 0.1f
         const val MS_TO_KMH = 3.6f
         const val NS_PER_MS = 1_000_000L
+        const val FLASH_MS = 2_000L
+        const val RECENT_WINDOWS = 10
+        const val GRAPH_BUCKETS = 240
+        const val MIN_ALL_SPAN_MS = 10_000L
         const val STANDSTILL_MS = 0.3f
     }
 }

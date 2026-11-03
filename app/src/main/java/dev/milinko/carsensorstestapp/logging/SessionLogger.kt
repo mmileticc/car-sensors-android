@@ -4,6 +4,8 @@ import android.content.Context
 import android.hardware.Sensor
 import android.os.SystemClock
 import dev.milinko.carsensorstestapp.math.Vec3
+import dev.milinko.carsensorstestapp.model.MarkerKind
+import dev.milinko.carsensorstestapp.model.TimeSpan
 import dev.milinko.carsensorstestapp.model.TurnInfo
 import dev.milinko.carsensorstestapp.model.VideoInfo
 import dev.milinko.carsensorstestapp.sensors.GpsFix
@@ -38,8 +40,8 @@ class SessionLogger private constructor(
 
     init {
         writeMetadata(null)
-        video?.let { eventsOut.write(markerRow(it.startElapsedNs, "video_start")) }
-        eventsOut.write(markerRow(startElapsedNs, "session_start"))
+        video?.let { eventsOut.write(eventRow(it.startElapsedNs, "video_start")) }
+        eventsOut.write(eventRow(startElapsedNs, "session_start"))
     }
 
     private fun channel(spec: CsvSpec): LineWriter.Channel =
@@ -52,9 +54,23 @@ class SessionLogger private constructor(
     fun device(tNs: Long, r: DeviceReading) = deviceOut.write(deviceRow(tNs, r))
     fun turn(t: TurnInfo) = eventsOut.write(t.toCsvRow())
 
+    /** The LERO button: [started] true when idle begins, false when it ends. */
+    fun idle(started: Boolean, tNs: Long) =
+        eventsOut.write(eventRow(tNs, if (started) "idle_start" else "idle_stop"))
+
+    fun marker(kind: MarkerKind, tNs: Long) = eventsOut.write(eventRow(tNs, "marker", kind.csvName))
+
+    /** Result of the automatic search for the raised-vibration stretch behind a marker. */
+    fun markerSpan(kind: MarkerKind, markerMs: Long, span: TimeSpan?) {
+        eventsOut.write(
+            if (span == null) eventRow(markerMs * NS_PER_MS, "marker_nospan", kind.csvName)
+            else eventRow(span.startMs * NS_PER_MS, "marker_span", kind.csvName, (span.endMs - span.startMs) / 1000f),
+        )
+    }
+
     /** Finishes the files and writes the final session.json. Returns an error message, if any. */
     fun close(summary: SessionSummary): String? {
-        eventsOut.write(markerRow(summary.endElapsedNs, "session_stop"))
+        eventsOut.write(eventRow(summary.endElapsedNs, "session_stop"))
         writer.close()
         val finalSummary = SessionSummary(
             summary.endElapsedNs, summary.accelRate, summary.gyroRate, summary.gpsRate,
@@ -78,6 +94,8 @@ class SessionLogger private constructor(
     }
 
     companion object {
+        private const val NS_PER_MS = 1_000_000L
+
         /** Creates the session folder and files; throws on any storage problem. */
         fun open(context: Context, sensors: List<Sensor>, name: String, video: VideoInfo?): SessionLogger {
             val store = SessionStore(context.contentResolver, name)

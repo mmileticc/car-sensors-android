@@ -114,6 +114,8 @@ object SessionMetadata {
         .put("longitudinal", "positive = forward, estimated from GPS acceleration correlation")
         .put("lateral", "positive = left")
         .put("yaw", "rad/s about the up axis, positive = left turn")
+        .put("markers", "the driver presses RUPA / LEŽEĆI / OSTALO after passing something; " +
+            "the button tap itself shakes the phone, so ignore about 0.3 s after each marker")
         .put("up", "unit vector from a slow low-pass of the accelerometer (3 s at standstill, up to 40 s driving), in phone axes")
 
     private fun filesInfo(): JSONObject {

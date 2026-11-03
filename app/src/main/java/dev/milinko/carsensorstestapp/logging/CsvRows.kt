@@ -25,7 +25,7 @@ fun DerivedSample.toCsvRow(): String =
     CsvLine().add(tNs).add(gpsAgeMs)
         .add(speedMs).add(gpsAccuracyM).add(speedAccuracyMs).add(gpsAccel)
         .add(longAccel).add(latAccel).add(yawRate).add(speedTimesYaw)
-        .add(vibRms).add(vibSmoothed).add(inTurn).add(up != null && forward != null)
+        .add(vibTotal).add(vibEngine).add(vibRoad).add(inTurn).add(up != null && forward != null)
         .add(up?.x).add(up?.y).add(up?.z)
         .add(forward?.x).add(forward?.y).add(forward?.z)
         .add(left?.x).add(left?.y).add(left?.z)
@@ -42,6 +42,6 @@ fun TurnInfo.toCsvRow(): String =
         .add(angleDeg).add(durationS).add(peakLateral).add(kind.label)
         .toString()
 
-/** Session start/stop marker: only t_ns and type are filled. */
-fun markerRow(tNs: Long, type: String): String =
-    CsvLine().add(tNs).add(type).blank(SessionFormat.EVENTS.columns.size - 2).toString()
+/** One row of events.csv; empty fields stay empty. */
+fun eventRow(tNs: Long, type: String, kind: String? = null, durationS: Float? = null): String =
+    CsvLine().add(tNs).add(type).blank(2).add(durationS).blank(1).add(kind ?: "").toString()

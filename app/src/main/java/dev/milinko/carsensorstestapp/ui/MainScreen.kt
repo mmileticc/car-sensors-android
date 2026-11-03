@@ -6,15 +6,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.milinko.carsensorstestapp.model.GraphRange
+import dev.milinko.carsensorstestapp.model.MarkerKind
 import dev.milinko.carsensorstestapp.model.UiState
 import dev.milinko.carsensorstestapp.ui.sections.AccelSection
 import dev.milinko.carsensorstestapp.ui.sections.DiagnosticsSection
+import dev.milinko.carsensorstestapp.ui.sections.EventButtons
 import dev.milinko.carsensorstestapp.ui.sections.SpeedSection
 import dev.milinko.carsensorstestapp.ui.sections.TimerBar
 import dev.milinko.carsensorstestapp.ui.sections.TurnSection
@@ -26,14 +31,18 @@ fun MainScreen(
     locationPermitted: Boolean,
     onRequestPermission: () -> Unit,
     onToggleRecording: () -> Unit,
+    onGraphRange: (GraphRange) -> Unit,
+    onToggleIdle: () -> Unit,
+    onMarker: (MarkerKind) -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Palette.Background)
             .systemBarsPadding()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         TimerBar(state.timer, onToggleRecording)
 
@@ -48,7 +57,14 @@ fun MainScreen(
         SpeedSection(state.speed)
         AccelSection(state.accel)
         TurnSection(state.turn)
-        VibrationSection(state.vibration)
+        VibrationSection(state.vibration, onGraphRange)
+        EventButtons(
+            enabled = state.timer.running,
+            idleActive = state.timer.idleActive,
+            flash = state.timer.flash,
+            onIdle = onToggleIdle,
+            onMarker = onMarker,
+        )
         DiagnosticsSection(state.diagnostics)
     }
 }
