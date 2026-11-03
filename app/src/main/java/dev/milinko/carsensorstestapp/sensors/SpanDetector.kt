@@ -74,7 +74,7 @@ object SpanDetector {
     private const val BASELINE_AFTER_START_MS = 1_000L
     private const val BASELINE_AFTER_END_MS = 4_000L
     private const val MIN_BASELINE_POINTS = 10
-    private const val MIN_RISE = 0.25f
+    private const val MIN_RISE = 0.4f
     private const val RELATIVE_THRESHOLD = 0.25f
     private const val MAX_GAP_MS = 300L
 }

@@ -59,4 +59,12 @@ class SpanDetectorTest {
         for (i in 0 until 20) t.add(30_000L + i * 100L, 0f, 1f)
         assertNull(SpanDetector.detect(t, markerMs = 31_500L))
     }
+
+    @Test
+    fun aRiseThatIsOnlyRoadNoiseIsNotABump() {
+        // Found on a real drive: with a 0.25 m/s2 minimum, 60% of presses after plain road noise
+        // (peaks 0.4 to 0.6 over a baseline of 0.22) got a highlighted region.
+        val tl = timeline(Triple(30_000L, 30_300L, 0.55f), baseline = 0.22f)
+        assertNull(SpanDetector.detect(tl, markerMs = 31_000L))
+    }
 }
