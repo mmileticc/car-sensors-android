@@ -18,8 +18,7 @@ fun DiagnosticsSection(d: DiagnosticsUi) {
             fontSize = 13.sp,
         )
         Text(
-            "gravitacija: ${if (d.gravityFromSensor) "senzor" else "filter"} · osa napred: " +
-                if (d.axesCalibrated) "kalibrisana" else "ubrzaj/koči jače",
+            "osa napred: " + if (d.axesCalibrated) "kalibrisana" else "ubrzaj/koči jače",
             color = Palette.Muted,
             fontSize = 13.sp,
         )

@@ -21,10 +21,6 @@ object SessionFormat {
         "gyro.csv", listOf("t_ns", "x", "y", "z"),
         "Raw gyroscope (TYPE_GYROSCOPE), phone axes, rad/s.",
     )
-    val GRAVITY = CsvSpec(
-        "gravity.csv", listOf("t_ns", "x", "y", "z"),
-        "TYPE_GRAVITY vector, phone axes, m/s^2. At rest it equals the accelerometer reading, so it points up.",
-    )
     val GPS = CsvSpec(
         "gps.csv",
         listOf(
@@ -45,7 +41,7 @@ object SessionFormat {
         ),
         "Values computed live on the phone, 10 Hz. long = positive forward, lat = positive left, " +
             "yaw = positive left turn. speed_x_yaw_ms2 = speed * yaw rate, which should match lat_accel. " +
-            "Axis vectors are in phone coordinates (empty until calibrated).",
+            "Axis vectors are in phone coordinates; up comes from a slow low-pass of the accelerometer, forward/left are empty until calibrated.",
     )
     val DEVICE = CsvSpec(
         "device.csv", listOf("t_ns", "battery_temp_c", "battery_pct", "thermal_status"),
@@ -58,6 +54,6 @@ object SessionFormat {
             "(about 1 s after the motion ended).",
     )
 
-    val ALL = listOf(ACCEL, GYRO, GRAVITY, GPS, DERIVED, DEVICE, EVENTS)
+    val ALL = listOf(ACCEL, GYRO, GPS, DERIVED, DEVICE, EVENTS)
     const val METADATA_FILE = "session.json"
 }

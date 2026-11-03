@@ -27,7 +27,6 @@ class SessionLogger private constructor(
 
     private val accelOut = channel(SessionFormat.ACCEL)
     private val gyroOut = channel(SessionFormat.GYRO)
-    private val gravityOut = channel(SessionFormat.GRAVITY)
     private val gpsOut = channel(SessionFormat.GPS)
     private val derivedOut = channel(SessionFormat.DERIVED)
     private val deviceOut = channel(SessionFormat.DEVICE)
@@ -48,7 +47,6 @@ class SessionLogger private constructor(
 
     fun accel(tNs: Long, v: Vec3) = accelOut.write(vectorRow(tNs, v))
     fun gyro(tNs: Long, v: Vec3) = gyroOut.write(vectorRow(tNs, v))
-    fun gravity(tNs: Long, v: Vec3) = gravityOut.write(vectorRow(tNs, v))
     fun gps(fix: GpsFix) = gpsOut.write(fix.toCsvRow())
     fun derived(s: DerivedSample) = derivedOut.write(s.toCsvRow())
     fun device(tNs: Long, r: DeviceReading) = deviceOut.write(deviceRow(tNs, r))

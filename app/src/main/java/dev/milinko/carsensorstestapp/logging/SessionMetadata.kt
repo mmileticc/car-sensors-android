@@ -114,7 +114,7 @@ object SessionMetadata {
         .put("longitudinal", "positive = forward, estimated from GPS acceleration correlation")
         .put("lateral", "positive = left")
         .put("yaw", "rad/s about the up axis, positive = left turn")
-        .put("up", "unit vector along TYPE_GRAVITY, in phone axes")
+        .put("up", "unit vector from a slow low-pass of the accelerometer (3 s at standstill, up to 40 s driving), in phone axes")
 
     private fun filesInfo(): JSONObject {
         val files = JSONObject()

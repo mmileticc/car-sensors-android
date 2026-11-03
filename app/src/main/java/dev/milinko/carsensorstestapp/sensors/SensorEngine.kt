@@ -45,8 +45,7 @@ class SensorEngine(context: Context) : SensorEventListener {
 
     private val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val gyroscope = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
-    private val gravitySensor = sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY)
-    private val usedSensors = listOfNotNull(accelerometer, gyroscope, gravitySensor)
+    private val usedSensors = listOfNotNull(accelerometer, gyroscope)
 
     private val gravity = GravityTracker()
     private val forwardAxis = ForwardAxisEstimator()
@@ -134,6 +133,7 @@ class SensorEngine(context: Context) : SensorEventListener {
         accelRate.reset(); gyroRate.reset()
         lastAccelTs = 0L; lastGyroTs = 0L
         smoothedHorizontal.reset()
+        gravity.reset()
         usedSensors.forEach {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_FASTEST, handler)
         }
@@ -196,11 +196,6 @@ class SensorEngine(context: Context) : SensorEventListener {
 
     override fun onSensorChanged(e: SensorEvent) {
         when (e.sensor.type) {
-            Sensor.TYPE_GRAVITY -> {
-                val g = Vec3.of(e.values)
-                gravity.onGravitySensor(g)
-                logger?.gravity(e.timestamp, g)
-            }
             Sensor.TYPE_ACCELEROMETER -> onAccelerometer(e)
             Sensor.TYPE_GYROSCOPE -> onGyroscope(e)
         }
@@ -215,7 +210,7 @@ class SensorEngine(context: Context) : SensorEventListener {
         logger?.accel(e.timestamp, a)
         trackClockLag(e.timestamp)
 
-        gravity.onAccelerometer(a, dt)
+        gravity.onAccelerometer(a, dt, stationary = isStandingStill())
         val up = gravity.up ?: return
 
         val linear = a - gravity.gravity
@@ -225,6 +220,12 @@ class SensorEngine(context: Context) : SensorEventListener {
         smoothedHorizontal.update(horizontal, dt)
         horizontalSum += horizontal
         horizontalCount++
+    }
+
+    /** True only when GPS is fresh and says the car is not moving. */
+    private fun isStandingStill(): Boolean {
+        val fix = gps.fresh(SystemClock.elapsedRealtime()) ?: return false
+        return fix.speedMs < STANDSTILL_MS
     }
 
     /** Samples (now - event timestamp) now and then; its minimum approximates the clock offset. */
@@ -299,7 +300,6 @@ class SensorEngine(context: Context) : SensorEventListener {
                 accelerometer = accelRate.rate,
                 gyroscope = gyroRate.rate,
                 gps = gps.rate.rate,
-                gravityFromSensor = gravity.fromSensor,
                 axesCalibrated = axes != null,
             ),
         )
@@ -359,5 +359,6 @@ class SensorEngine(context: Context) : SensorEventListener {
         const val MAX_DT_S = 0.1f
         const val MS_TO_KMH = 3.6f
         const val NS_PER_MS = 1_000_000L
+        const val STANDSTILL_MS = 0.3f
     }
 }

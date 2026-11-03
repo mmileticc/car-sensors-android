@@ -13,11 +13,10 @@ class CsvRowsTest {
     private fun fields(row: String) = row.split(",").size
 
     @Test
-    fun vectorRowMatchesAccelGyroGravityHeaders() {
+    fun vectorRowMatchesAccelAndGyroHeaders() {
         val row = vectorRow(5L, Vec3(1f, 2f, 3f))
         assertEquals(SessionFormat.ACCEL.columns.size, fields(row))
         assertEquals(SessionFormat.GYRO.columns.size, fields(row))
-        assertEquals(SessionFormat.GRAVITY.columns.size, fields(row))
     }
 
     @Test

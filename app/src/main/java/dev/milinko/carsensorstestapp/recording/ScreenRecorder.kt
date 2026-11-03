@@ -59,6 +59,7 @@ class ScreenRecorder(
 
             val manager = context.getSystemService(MediaProjectionManager::class.java)
             val proj = manager.getMediaProjection(resultCode, consent)
+                ?: throw IOException("MediaProjection nije dostupan (odobrenje je isteklo)")
             projection = proj
             // Required before createVirtualDisplay on Android 14+.
             proj.registerCallback(object : MediaProjection.Callback() {

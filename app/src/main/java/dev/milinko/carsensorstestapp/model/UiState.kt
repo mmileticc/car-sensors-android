@@ -58,6 +58,5 @@ data class DiagnosticsUi(
     val accelerometer: RateInfo = RateInfo(),
     val gyroscope: RateInfo = RateInfo(),
     val gps: RateInfo = RateInfo(),
-    val gravityFromSensor: Boolean = false,
     val axesCalibrated: Boolean = false,
 )
