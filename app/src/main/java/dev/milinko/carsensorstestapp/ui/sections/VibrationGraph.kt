@@ -84,7 +84,8 @@ fun VibrationGraph(g: GraphUi) {
             }
         }
         val dashes = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
-        g.markers.forEach { m ->
+        // A marker whose shaded region reaches into the window, but whose press is outside it, gets no line.
+        g.markers.filter { it.atMs in g.fromMs..g.toMs }.forEach { m ->
             val x = xOf(m.atMs)
             drawLine(m.kind.lineColor, Offset(x, 0f), Offset(x, plotBottom), 3f, pathEffect = dashes)
             drawText(

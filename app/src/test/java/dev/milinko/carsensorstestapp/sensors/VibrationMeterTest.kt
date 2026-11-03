@@ -91,4 +91,16 @@ class VibrationMeterTest {
         assertTrue(m.needsRetune(200.0))
         assertFalse(m.needsRetune(10.0)) // implausible measurement
     }
+
+    @Test
+    fun restartRemovesTheStaleFilterStateAndWarmsUpAgain() {
+        val m = VibrationMeter()
+        repeat((fs * 3).toInt()) { m.onLinearAccel(Vec3(0f, 0f, 4f), up, (1 / fs).toFloat()) } // settled on an old level
+        m.closeWindow()
+        m.restart()
+        repeat(fs.toInt()) { m.onLinearAccel(Vec3(0f, 0f, 0f), up, (1 / fs).toFloat()) } // resumes at a different level
+        val w = m.closeWindow()
+        assertEquals(0f, w.road, 1e-6f) // still inside the warm-up, so nothing is reported
+        assertEquals(0f, w.engine, 1e-6f)
+    }
 }

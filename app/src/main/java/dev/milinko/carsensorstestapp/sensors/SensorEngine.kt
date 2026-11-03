@@ -165,6 +165,7 @@ class SensorEngine(context: Context) : SensorEventListener {
         lastAccelTs = 0L; lastGyroTs = 0L
         smoothedHorizontal.reset()
         gravity.reset()
+        vibration.restart()
         usedSensors.forEach {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_FASTEST, handler)
         }

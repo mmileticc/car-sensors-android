@@ -41,6 +41,9 @@ class VibrationMeter {
     fun needsRetune(sampleHz: Double): Boolean =
         sampleHz > MIN_SAMPLE_HZ && abs(sampleHz - designedHz) / designedHz > RETUNE_TOLERANCE
 
+    /** Starts the filters from scratch (with warm-up), e.g. when sensors resume after a pause. */
+    fun restart() = retune(designedHz)
+
     fun retune(sampleHz: Double) {
         designedHz = sampleHz
         engineHp = Array(3) { Biquad.highPass(ENGINE_HP_HZ, sampleHz) }
