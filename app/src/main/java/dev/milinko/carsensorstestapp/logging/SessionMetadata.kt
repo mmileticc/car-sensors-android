@@ -47,6 +47,7 @@ object SessionMetadata {
         root.put("sensors", JSONArray(sensors.map(::sensorInfo)))
         root.put("video", video?.let(::videoInfo) ?: JSONObject.NULL)
         root.put("conventions", conventions())
+        root.put("algorithms", algorithms())
         root.put("files", filesInfo())
         if (summary != null) root.put("summary", summaryInfo(summary))
         return root.toString(2)
@@ -117,6 +118,11 @@ object SessionMetadata {
         .put("markers", "the driver presses RUPA / LEŽEĆI / OSTALO after passing something; " +
             "the button tap itself shakes the phone, so ignore about 0.3 s after each marker")
         .put("up", "unit vector from a slow low-pass of the accelerometer (3 s at standstill, up to 40 s driving), in phone axes")
+
+    /** Settings of the on-phone algorithms, so a session can be interpreted after they change. */
+    private fun algorithms() = JSONObject().also { o ->
+        AlgorithmInfo.descriptions().forEach { (key, text) -> o.put(key, text) }
+    }
 
     private fun filesInfo(): JSONObject {
         val files = JSONObject()
