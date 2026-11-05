@@ -53,4 +53,20 @@ class LineWriterTest {
         assertNotNull(w.error)
         assertTrue("stream must be closed to release the file descriptor", closed)
     }
+
+    @Test
+    fun anyExceptionFromTheStreamIsReportedAndTheWriterStillCloses() {
+        var closed = false
+        val broken = object : OutputStream() {
+            override fun write(b: Int) = throw IllegalStateException("stream state")
+            override fun close() { closed = true }
+        }
+        val w = LineWriter()
+        val c = w.open(broken, "h")
+        repeat(5) { c.write("x") }
+        w.close()
+        // A non-IO exception must not kill the writer thread silently.
+        assertNotNull(w.error)
+        assertTrue(closed)
+    }
 }

@@ -2,7 +2,6 @@ package dev.milinko.carsensorstestapp.logging
 
 import java.io.BufferedWriter
 import java.io.Closeable
-import java.io.IOException
 import java.io.OutputStream
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
@@ -82,11 +81,15 @@ class LineWriter : Closeable {
 
     private fun flushAll() = channels.forEach { ch -> attempt { ch.out.flush() } }
 
-    /** Remembers the first I/O error for the UI; later flush and close are still attempted so streams get released. */
+    /**
+     * Remembers the first error for the UI; later flush and close are still attempted so streams get released.
+     * Any exception is caught, not only IOException: if the writer thread died, the queue would grow without
+     * limit in RAM during a long drive.
+     */
     private inline fun attempt(block: () -> Unit) {
         try {
             block()
-        } catch (e: IOException) {
+        } catch (e: Exception) {
             if (error == null) error = e.message ?: e.javaClass.simpleName
         }
     }
