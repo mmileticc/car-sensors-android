@@ -31,6 +31,8 @@ fun MainScreen(
     locationPermitted: Boolean,
     onRequestPermission: () -> Unit,
     onToggleRecording: () -> Unit,
+    recordScreen: Boolean,
+    onRecordScreenChange: (Boolean) -> Unit,
     onGraphRange: (GraphRange) -> Unit,
     onToggleIdle: () -> Unit,
     onMarker: (MarkerKind) -> Unit,
@@ -44,7 +46,7 @@ fun MainScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        TimerBar(state.timer, onToggleRecording)
+        TimerBar(state.timer, onToggleRecording, recordScreen, onRecordScreenChange)
 
         if (!locationPermitted) {
             PermissionPrompt(onRequestPermission)

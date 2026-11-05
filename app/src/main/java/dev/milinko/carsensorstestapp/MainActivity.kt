@@ -17,12 +17,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.milinko.carsensorstestapp.recording.RecordingService
 import dev.milinko.carsensorstestapp.sensors.SensorEngine
+import dev.milinko.carsensorstestapp.settings.RecordingPrefs
 import dev.milinko.carsensorstestapp.ui.MainScreen
 
 class MainActivity : ComponentActivity() {
 
     private val engine: SensorEngine get() = (application as CarSensorsApp).engine
+    private val prefs by lazy { RecordingPrefs(this) }
     private var locationPermitted by mutableStateOf(false)
+    private var recordScreen by mutableStateOf(true)
 
     /** Android 12+ needs fine and coarse location in one request, otherwise the dialog may not even appear. */
     private val locationLauncher =
@@ -30,11 +33,17 @@ class MainActivity : ComponentActivity() {
             locationPermitted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true // onResume follows
         }
 
-    /** Microphone is required; the notification permission is optional (the service runs without it). */
+    /**
+     * Microphone is required only when the screen is recorded; the notification permission is
+     * optional (the service runs without it).
+     */
     private val recordPermissionsLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            if (isGranted(Manifest.permission.RECORD_AUDIO)) askScreenCapture()
-            else engine.reportError("Treba dozvola za mikrofon (zvuk kabine i naracija).")
+            if (recordScreen && !isGranted(Manifest.permission.RECORD_AUDIO)) {
+                engine.reportError("Treba dozvola za mikrofon (zvuk kabine i naracija).")
+            } else {
+                startSession()
+            }
         }
 
     private val screenCaptureLauncher =
@@ -57,6 +66,7 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         locationPermitted = isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
+        recordScreen = prefs.recordScreen
 
         setContent {
             MainScreen(
@@ -64,6 +74,8 @@ class MainActivity : ComponentActivity() {
                 locationPermitted = locationPermitted,
                 onRequestPermission = { requestLocation() },
                 onToggleRecording = ::onToggleRecording,
+                recordScreen = recordScreen,
+                onRecordScreenChange = { recordScreen = it; prefs.recordScreen = it },
                 onGraphRange = engine::setGraphRange,
                 onToggleIdle = engine::toggleIdle,
                 onMarker = engine::addMarker,
@@ -97,12 +109,17 @@ class MainActivity : ComponentActivity() {
 
     private fun requestRecordPermissions() {
         val missing = buildList {
-            if (!isGranted(Manifest.permission.RECORD_AUDIO)) add(Manifest.permission.RECORD_AUDIO)
+            if (recordScreen && !isGranted(Manifest.permission.RECORD_AUDIO)) add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33 && !isGranted(Manifest.permission.POST_NOTIFICATIONS)) {
                 add(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        if (missing.isEmpty()) askScreenCapture() else recordPermissionsLauncher.launch(missing.toTypedArray())
+        if (missing.isEmpty()) startSession() else recordPermissionsLauncher.launch(missing.toTypedArray())
+    }
+
+    /** Permissions are settled: record with the screen (asks for consent first) or the sensor log only. */
+    private fun startSession() {
+        if (recordScreen) askScreenCapture() else RecordingService.startLogOnly(this)
     }
 
     private fun askScreenCapture() {

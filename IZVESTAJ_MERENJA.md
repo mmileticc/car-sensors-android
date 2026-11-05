@@ -109,7 +109,9 @@ Pravila radi lakše analize:
 - Na ekranu je tajmer čija je nula tačno početak snimka, pa se video i log mogu poravnati.
 
 Količina: oko 140 MB na sat bez videa (dominiraju sirovi akcelerometar i žiroskop). Video je oko 1,8 GB/h.
-Zato postoji režim "samo log".
+Zato postoji režim "samo log": prekidač "Snimaj ekran i zvuk" na vrhu ekrana (pamti poslednji izbor,
+zaključan dok sesija traje). Kad je isključen, nema videa ni mikrofona, a svi ostali fajlovi i markeri
+su isti; u `session.json` polje `video` je tada `null`.
 
 ---
 

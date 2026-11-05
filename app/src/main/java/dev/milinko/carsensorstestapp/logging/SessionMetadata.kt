@@ -118,6 +118,7 @@ object SessionMetadata {
         .put("markers", "the driver presses RUPA / LEŽEĆI / OSTALO after passing something; " +
             "the button tap itself shakes the phone, so ignore about 0.3 s after each marker")
         .put("up", "unit vector from a slow low-pass of the accelerometer (3 s at standstill, up to 40 s driving), in phone axes")
+        .put("video", "null = log-only session (no screen video, no audio); all other files are identical")
 
     /** Settings of the on-phone algorithms, so a session can be interpreted after they change. */
     private fun algorithms() = JSONObject().also { o ->
