@@ -12,13 +12,17 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.milinko.carsensorstestapp.recording.RecordingService
 import dev.milinko.carsensorstestapp.sensors.SensorEngine
 import dev.milinko.carsensorstestapp.settings.RecordingPrefs
+import dev.milinko.carsensorstestapp.ui.AnalysisDialogs
 import dev.milinko.carsensorstestapp.ui.MainScreen
+import dev.milinko.carsensorstestapp.ui.ReportScreen
+import dev.milinko.carsensorstestapp.ui.SessionsScreen
 
 class MainActivity : ComponentActivity() {
 
@@ -26,6 +30,8 @@ class MainActivity : ComponentActivity() {
     private val prefs by lazy { RecordingPrefs(this) }
     private var locationPermitted by mutableStateOf(false)
     private var recordScreen by mutableStateOf(true)
+    private var showSessions by mutableStateOf(false)
+    private val analysis get() = (application as CarSensorsApp).analysis
 
     /** Android 12+ needs fine and coarse location in one request, otherwise the dialog may not even appear. */
     private val locationLauncher =
@@ -69,17 +75,29 @@ class MainActivity : ComponentActivity() {
         recordScreen = prefs.recordScreen
 
         setContent {
-            MainScreen(
-                state = engine.state,
-                locationPermitted = locationPermitted,
-                onRequestPermission = { requestLocation() },
-                onToggleRecording = ::onToggleRecording,
-                recordScreen = recordScreen,
-                onRecordScreenChange = { recordScreen = it; prefs.recordScreen = it },
-                onGraphRange = engine::setGraphRange,
-                onToggleIdle = engine::toggleIdle,
-                onMarker = engine::addMarker,
-            )
+            val finished = engine.state.timer.finishedSession
+            LaunchedEffect(finished) { if (finished != null) analysis.onSessionFinished(finished) }
+
+            val reportName = analysis.openedReport
+            when {
+                reportName != null ->
+                    ReportScreen(reportName, analysis.reportHtml, onBack = analysis::closeReport)
+                showSessions ->
+                    SessionsScreen(analysis, recording = engine.state.timer.running, onBack = { showSessions = false })
+                else -> MainScreen(
+                    state = engine.state,
+                    locationPermitted = locationPermitted,
+                    onRequestPermission = { requestLocation() },
+                    onToggleRecording = ::onToggleRecording,
+                    recordScreen = recordScreen,
+                    onRecordScreenChange = { recordScreen = it; prefs.recordScreen = it },
+                    onGraphRange = engine::setGraphRange,
+                    onToggleIdle = engine::toggleIdle,
+                    onMarker = engine::addMarker,
+                    onOpenSessions = { showSessions = true },
+                )
+            }
+            AnalysisDialogs(analysis)
         }
     }
 

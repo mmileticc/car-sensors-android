@@ -23,6 +23,11 @@ data class TimerUi(
     val idleActive: Boolean = false,
     /** The last button press for about two seconds, so it is also visible in the screen recording. */
     val flash: String? = null,
+    /**
+     * Name of the session that was just finished and whose files are completely written and closed;
+     * null until a session ends cleanly, and again once the next one starts.
+     */
+    val finishedSession: String? = null,
 )
 
 data class SpeedUi(

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -36,6 +37,7 @@ fun MainScreen(
     onGraphRange: (GraphRange) -> Unit,
     onToggleIdle: () -> Unit,
     onMarker: (MarkerKind) -> Unit,
+    onOpenSessions: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -47,6 +49,7 @@ fun MainScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         TimerBar(state.timer, onToggleRecording, recordScreen, onRecordScreenChange)
+        OutlinedButton(onClick = onOpenSessions) { Text("Snimci i analiza") }
 
         if (!locationPermitted) {
             PermissionPrompt(onRequestPermission)

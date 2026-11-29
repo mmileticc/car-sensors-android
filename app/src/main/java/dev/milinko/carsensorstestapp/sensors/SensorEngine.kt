@@ -82,6 +82,7 @@ class SensorEngine(context: Context) : SensorEventListener {
     // recording
     private var logger: SessionLogger? = null
     private var startError: String? = null
+    private var lastFinishedSession: String? = null
     private var lastLoggedTurn: TurnInfo? = null
     private var graphRange = GraphRange.SEC_30
     private val engineRecent = ArrayDeque<Float>()
@@ -194,6 +195,7 @@ class SensorEngine(context: Context) : SensorEventListener {
             return false
         }
         startError = null
+        lastFinishedSession = null
         logger = opened
         // Zero of the on-screen timer == start_elapsed_ns in session.json, so video and log line up exactly.
         timer.toggle(opened.startElapsedNs / NS_PER_MS)
@@ -230,7 +232,10 @@ class SensorEngine(context: Context) : SensorEventListener {
             linesWritten = finished.linesWritten,
             writeError = finished.error,
         )
-        startError = finished.close(summary)?.let { "Upis nije uspeo: $it" }
+        val closeError = finished.close(summary)
+        startError = closeError?.let { "Upis nije uspeo: $it" }
+        // Only a cleanly closed session is offered for analysis.
+        lastFinishedSession = if (closeError == null) finished.relativePath.substringAfterLast('/') else null
         refreshActive()
     }
 
@@ -333,6 +338,7 @@ class SensorEngine(context: Context) : SensorEventListener {
                 error = logger?.error ?: startError,
                 idleActive = events.idleActive,
                 flash = events.lastLabel?.takeIf { now - events.lastAtMs < FLASH_MS },
+                finishedSession = lastFinishedSession,
             ),
             speed = SpeedUi(
                 kmh = fix?.let { it.speedMs * MS_TO_KMH },
